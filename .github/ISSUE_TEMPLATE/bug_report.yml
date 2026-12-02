@@ -11,7 +11,7 @@ body:
         - dotnet
         - fastendpoints
         - dotnet-scaffold
-        - Showcase / docs
+        - Website / docs
         - Other
     validations:
       required: true

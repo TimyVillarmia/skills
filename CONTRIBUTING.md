@@ -15,7 +15,7 @@ Thanks for your interest in contributing! This repository provides Agent Skills 
 - `scripts/validate_skills.py` — Validates all skills against the Agent Skills specification and progressive-disclosure rules.
 - `.github/workflows/validate.yml` — Runs `validate_skills.py` automatically on pull requests touching `skills/**`.
 - `.antigravity-plugin/plugin.json` — Plugin manifest for Antigravity.
-- `docs/` — Static site for the live showcase and benchmark.
+- `docs/` — Website and A/B benchmark.
 
 ## Skill authoring guidelines
 
