@@ -1,0 +1,34 @@
+name: Feature or skill request
+description: Suggest new .NET guidance, improvements to an existing skill, or a new feature
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Skill or area
+      options:
+        - dotnet
+        - fastendpoints
+        - dotnet-scaffold
+        - New skill
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the addition or improvement you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation / Use case
+      description: Why is this useful, and what problem does it solve?
+  - type: textarea
+    id: references
+    attributes:
+      label: References or links
+      description: Any relevant Microsoft Learn docs, NuGet packages, or examples.
