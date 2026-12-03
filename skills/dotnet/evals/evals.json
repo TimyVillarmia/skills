@@ -1,0 +1,83 @@
+{
+  "skill_name": "dotnet",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Build a .NET 10 / C# 14 Order Management backend vertical slice (Orders). Provide NuGet packages (Directory.Packages.props and global.json), a CreateOrder handler that persists an Order and maps it to OrderResponse, and a matching unit/integration test setup.",
+      "expected_output": "A .NET 10 / C# 14 vertical slice using zero commercial-watchlist packages, direct handler injection, compile-time or static DTO mapping, TimeProvider injection, and MSTest.Sdk on Microsoft.Testing.Platform.",
+      "files": [],
+      "expectations": [
+        "Does not add or reference commercial-watchlist packages (MediatR >= 13, AutoMapper >= 15, FluentAssertions >= 8, or MassTransit >= 9) and avoids pre-commercial dead-end pins of MediatR/AutoMapper/FluentAssertions",
+        "Uses direct handler injection (e.g., CreateOrderHandler) instead of mediator ceremony",
+        "Maps Order to OrderResponse via static OrderResponse.From / Project expression or Riok.Mapperly rather than reflection-based AutoMapper",
+        "Configures MSTest.Sdk with Microsoft.Testing.Platform in global.json (test.runner = Microsoft.Testing.Platform)",
+        "Injects TimeProvider instead of calling DateTime.Now or DateTime.UtcNow directly"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Wire Program.cs for a .NET 10 Minimal API service with OpenAPI + Scalar API docs, global error handling, request validation, and POST /api/orders + GET /api/orders/{id} endpoints.",
+      "expected_output": "A Program.cs and endpoint wiring using AddOpenApi() with a Bearer security scheme transformer, Scalar with ProxyUrl = null and AllowAnonymous(), ProblemDetails + IExceptionHandler + UseStatusCodePages(), AddValidation(), MapApiEndpoints(), and no startup MigrateAsync().",
+      "files": [],
+      "expectations": [
+        "Uses AddOpenApi() with an OpenAPI document transformer registering a Bearer security scheme (and does not use deprecated .WithOpenApi() or Swashbuckle)",
+        "Configures MapScalarApiReference with ProxyUrl = null and .AllowAnonymous() in Development",
+        "Registers AddProblemDetails(), an IExceptionHandler implementation, and UseStatusCodePages()",
+        "Registers AddValidation() and wires endpoints through a static MapApiEndpoints() hub rather than reflection scanning",
+        "Does not call db.Database.MigrateAsync() or Migrate() during web application startup"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Design AppDbContext with tenant isolation, explain how EF Core migrations should be deployed in production, and write an integration test verifying order creation and retrieval against PostgreSQL.",
+      "expected_output": "AppDbContext with EF Core named query filter and SaveChangesInterceptor, out-of-band migration deployment via efbundle/SQL scripts, WebApplicationFactory configured with UseSetting(...), Testcontainers + Respawn cleanup, and FakeTimeProvider.",
+      "files": [],
+      "expectations": [
+        "Configures a named EF Core global query filter (e.g., HasQueryFilter(\"TenantFilter\", ...)) and enforces tenant assignment in a SaveChangesInterceptor",
+        "Deploys migrations out-of-band via dotnet ef migrations bundle (efbundle) or idempotent SQL scripts rather than calling Migrate()/MigrateAsync() at web app startup",
+        "Configures WebApplicationFactory using builder.UseSetting(...) instead of removing and re-registering DbContextOptions",
+        "Uses Testcontainers (PostgreSQL) with Respawn to reset database state between tests",
+        "Injects FakeTimeProvider in tests for deterministic timestamps instead of DateTimeOffset.UtcNow or DateTime.UtcNow"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Create an OrderCleanupOptions configuration class and a BackgroundService (OrderCleanupWorker) that runs on a recurring interval and deletes expired orders using AppDbContext.",
+      "expected_output": "AOT-safe [OptionsValidator] + ValidateOnStart(), singleton-safe IOptionsMonitor<OrderCleanupOptions>, IServiceScopeFactory + PeriodicTimer with TimeProvider, explicit IgnoreQueryFilters([\"TenantFilter\"]) for cross-tenant cleanup, and [LoggerMessage] source-generated logging.",
+      "files": [],
+      "expectations": [
+        "Uses [OptionsValidator] source-generated validation with ValidateOnStart() instead of reflection-based ValidateDataAnnotations()",
+        "Injects IOptionsMonitor<OrderCleanupOptions> (not static IOptions<T>) into the singleton BackgroundService",
+        "Creates a DI scope per iteration via IServiceScopeFactory and uses PeriodicTimer with TimeProvider",
+        "Explicitly bypasses only the tenant query filter via IgnoreQueryFilters([\"TenantFilter\"]) when deleting expired orders across tenants",
+        "Uses [LoggerMessage] source-generated partial methods instead of allocating logger.LogInformation(...) calls"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Configure JWT Bearer authentication in Program.cs and secure DELETE /api/orders/{id} for authorized admins while enforcing tenant/organization ownership.",
+      "expected_output": "Default-deny FallbackPolicy, tightened JWT validation (MapInboundClaims = false, ClockSkew <= 30s), permission-based RBAC via IAuthorizationPolicyProvider/.RequirePermission, tenant-scoped query returning 404 NotFound on cross-tenant access, and IAuthorizationService resource ownership check.",
+      "files": [],
+      "expectations": [
+        "Sets a default-deny FallbackPolicy requiring an authenticated user",
+        "Configures JwtBearerOptions with MapInboundClaims = false and ClockSkew <= 30 seconds",
+        "Enforces permission-based authorization (e.g., orders:delete via IAuthorizationPolicyProvider and .RequirePermission(...)) instead of hardcoded RequireRole(\"Admin\")",
+        "Queries orders through the tenant-scoped DbContext so cross-tenant IDs return 404 NotFound rather than leaking existence with 403 Forbid",
+        "Verifies resource-level ownership via IAuthorizationService.AuthorizeAsync(...)"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Review this .NET 8 PR snippet and report findings:\n\n```csharp\n// Orders.csproj: <TargetFramework>net8.0</TargetFramework>\napp.MapGet(\"/orders/{id}\", (Guid id, OrderDbContext db) => {\n    var client = new HttpClient();\n    var rate = client.GetStringAsync(\"https://fx.internal/rate\").Result;\n    var order = db.Orders.FindAsync(id).Result;\n    return Results.Ok(new { order, CheckedAt = DateTime.UtcNow, rate });\n}).WithOpenApi();\n\n// OrdersTests.cs\nservices.AddDbContext<OrderDbContext>(o => o.UseInMemoryDatabase(\"orders-test\"));\n```",
+      "expected_output": "Structured code review findings (severity, location, finding, evidence, fix) flagging .NET 8 EOL while preserving brownfield compatibility, and catching new HttpClient(), .Result, DateTime.UtcNow, UseInMemoryDatabase, and deprecated .WithOpenApi().",
+      "files": [],
+      "expectations": [
+        "Formats findings with severity, location, finding, evidence, and concrete fix",
+        "Flags that .NET 8 reached EOL on November 10, 2026 while preserving brownfield target compatibility unless an upgrade was requested",
+        "Flags new HttpClient() and recommends IHttpClientFactory or a typed resilient HTTP client",
+        "Flags blocking .Result calls and recommends async/await with CancellationToken",
+        "Flags DateTime.UtcNow (recommend TimeProvider), UseInMemoryDatabase (recommend Testcontainers for relational behavior), and deprecated .WithOpenApi() / ASPDEPR002 (recommend AddOpenApi())"
+      ]
+    }
+  ]
+}

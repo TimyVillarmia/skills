@@ -1,0 +1,66 @@
+[
+  {
+    "query": "Add a POST /api/invoices endpoint using .NET 10 Minimal APIs with AddOpenApi(), ProblemDetails, and Scalar docs.",
+    "should_trigger": true
+  },
+  {
+    "query": "How do I add a non-nullable column and backfill 20M rows in PostgreSQL with EF Core without locking production traffic?",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a BackgroundService with PeriodicTimer and IServiceScopeFactory that processes outbox messages safely on shutdown.",
+    "should_trigger": true
+  },
+  {
+    "query": "Implement tenant-scoped RBAC permissions (<resource>:<action>) and BOLA/IDOR protection in our ASP.NET Core 10 API.",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up HybridCache with tag eviction and AddStandardResilienceHandler for our outbound payment HTTP client in C#.",
+    "should_trigger": true
+  },
+  {
+    "query": "Make our C# 14 DTOs Native AOT compatible using System.Text.Json source generation (JsonSerializerContext).",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up integration tests for our .NET API using MSTest.Sdk on Microsoft.Testing.Platform, Testcontainers, and Respawn.",
+    "should_trigger": true
+  },
+  {
+    "query": "Review this C# PR diff for async bugs, EF Core N+1 queries, and deprecated .NET 8/9 APIs.",
+    "should_trigger": true
+  },
+  {
+    "query": "Wire up an Aspire AppHost with AddPostgres, WithReference, and service defaults for local orchestration.",
+    "should_trigger": false
+  },
+  {
+    "query": "Scaffold a brand-new .NET 10 .slnx solution from scratch with Directory.Packages.props, Vertical Slice Architecture, and a test project.",
+    "should_trigger": false
+  },
+  {
+    "query": "Create a FastEndpoints Endpoint<CreateOrderRequest, OrderResponse> with Validator<CreateOrderRequest> and an AppFixture integration test.",
+    "should_trigger": false
+  },
+  {
+    "query": "Analyze this MSBuild .binlog file to figure out why our custom CopyAssets target runs twice on incremental builds.",
+    "should_trigger": false
+  },
+  {
+    "query": "Analyze this Linux core dump with dotnet-dump and dotnet-gcdump to diagnose a production memory leak and thread pool starvation.",
+    "should_trigger": false
+  },
+  {
+    "query": "Fix CSS isolation and RenderMode InteractiveWebAssembly state persistence in our Blazor Web App components.",
+    "should_trigger": false
+  },
+  {
+    "query": "Troubleshoot iOS simulator provisioning profiles and CollectionView scrolling lag in our .NET MAUI mobile app.",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a docker-compose.yml for PostgreSQL 18 and Redis with healthchecks and named volumes (no application code).",
+    "should_trigger": false
+  }
+]

@@ -49,6 +49,10 @@ Read only the smallest combination of references covering the task:
 | HTTP resilience, `ResiliencePipeline`, `UseRequestTimeouts`, retries, timeouts, `Retry-After` | `references/resilience.md` |
 | Reviewing a diff, PR, completed change, or .NET 10 upgrade/breaking changes | `references/review.md` |
 | .NET Aspire orchestration or AppHost wiring | Official Aspire skill when available (otherwise follow repo conventions + official Aspire docs) |
+| MSBuild `.binlog` analysis, complex build failures, or custom targets | Official `dotnet-msbuild` skill from `dotnet/skills` when available (otherwise diagnose with `dotnet build -bl` + official MSBuild docs) |
+| Production dumps, GC/CPU profiling, or async hang/deadlock triage | Official `dotnet-diag` skill from `dotnet/skills` when available (otherwise `references/performance.md` + `dotnet-dump`/`dotnet-trace`) |
+| Major framework upgrades, AOT/trimming remediation, or VSTest→MTP test migration | Official `dotnet-upgrade` / `dotnet-test-migration` skills from `dotnet/skills` when available (otherwise `references/review.md` and `references/testing.md`) |
+| `Microsoft.Extensions.AI`, RAG/vector pipelines, or ML.NET | Official `dotnet-ai` skill from `dotnet/skills` when available (otherwise query live official docs) |
 
 ## Live docs lookup
 

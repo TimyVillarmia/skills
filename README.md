@@ -103,10 +103,16 @@ git clone git@github.com:TimyVillarmia/skills.git ~/.agents/skills/personal
 
 ## Optional companion tools
 
-`dotnet-skills` is a pure skills bundle with zero MCP or CLI dependencies and works standalone. For live docs lookup and Aspire orchestration, you can optionally enable:
+`dotnet-skills` is a pure skills bundle with zero MCP or CLI dependencies and works standalone. For live docs lookup, Aspire orchestration, and specialized platform tooling, you can optionally enable:
 
 - **Microsoft Learn MCP:** Connect `https://learn.microsoft.com/api/mcp` (or install the official Microsoft Learn MCP plugin). When unavailable, `dotnet` automatically falls back to `npx @microsoft/learn-cli`.
 - **Aspire skills & MCP:** Pair with the official [Aspire agent skills](https://github.com/microsoft/aspire) or `aspire agent mcp` when working on Aspire AppHost wiring, local orchestration, or deployment.
+- **Official `.NET` companion plugins ([`dotnet/skills`](https://github.com/dotnet/skills)):** Install only the non-overlapping plugins below (skip `dotnet`, `dotnet-data`, `dotnet-test`, and `dotnet-nuget` so they do not conflict with this bundle's defaults and license watchlist):
+  - `dotnet-msbuild` — MSBuild `.binlog` analysis, build failure diagnosis, and build performance
+  - `dotnet-diag` — dump analysis, GC/CPU profiling, async hang/deadlock triage, and incident debugging
+  - `dotnet-upgrade` — major framework migrations (`net8` → `net10`/`net11`), trimming/AOT compatibility (`dotnet-aot-compat`), and nullable migrations
+  - `dotnet-test-migration` — MSTest v3→v4 upgrades, xUnit→MSTest conversion, and VSTest → `Microsoft.Testing.Platform` migrations
+  - `dotnet-ai` — `Microsoft.Extensions.AI` (MEAI), vector/RAG pipelines, and ML.NET (optional, for AI workloads)
 
 ---
 
