@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -140,6 +141,136 @@ def check_balanced_fences(text: str) -> int | None:
     return opened_at
 
 
+def validate_evals(skill_dir: Path, repo_root: Path) -> tuple[list[str], list[str]]:
+    """Validate optional evals/ artifacts (evals.json, trigger-evals.json, benchmark.json)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    evals_dir = skill_dir / "evals"
+    if not evals_dir.is_dir():
+        return errors, warnings
+
+    evals_path = evals_dir / "evals.json"
+    eval_count: int | None = None
+    total_expectations: int | None = None
+
+    if evals_path.is_file():
+        rel = evals_path.relative_to(repo_root)
+        try:
+            data = json.loads(evals_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"{rel}: invalid JSON ({exc})")
+            return errors, warnings
+
+        if not isinstance(data, dict):
+            errors.append(f"{rel}: root must be a JSON object")
+            return errors, warnings
+
+        if data.get("skill_name") != skill_dir.name:
+            errors.append(f"{rel}: 'skill_name' {data.get('skill_name')!r} does not match {skill_dir.name!r}")
+
+        eval_items = data.get("evals")
+        if not isinstance(eval_items, list) or len(eval_items) < 3:
+            errors.append(f"{rel}: 'evals' must be a list with at least 3 test cases")
+        else:
+            eval_count = len(eval_items)
+            total_expectations = 0
+            seen_ids: set[int] = set()
+            for idx, item in enumerate(eval_items):
+                if not isinstance(item, dict):
+                    errors.append(f"{rel}: evals[{idx}] must be an object")
+                    continue
+                eid = item.get("id")
+                if not isinstance(eid, int) or isinstance(eid, bool):
+                    errors.append(f"{rel}: evals[{idx}].id must be an integer")
+                elif eid in seen_ids:
+                    errors.append(f"{rel}: duplicate eval id {eid}")
+                else:
+                    seen_ids.add(eid)
+
+                prompt = item.get("prompt")
+                if not isinstance(prompt, str) or not prompt.strip():
+                    errors.append(f"{rel}: evals[{idx}].prompt must be a non-empty string")
+
+                exps = item.get("expectations")
+                if not isinstance(exps, list) or len(exps) < 1:
+                    errors.append(f"{rel}: evals[{idx}].expectations must be a non-empty list")
+                else:
+                    cleaned = [e.strip() for e in exps if isinstance(e, str) and e.strip()]
+                    if len(cleaned) != len(exps):
+                        errors.append(f"{rel}: evals[{idx}].expectations contains empty or non-string entries")
+                    if len(set(cleaned)) != len(cleaned):
+                        errors.append(f"{rel}: evals[{idx}].expectations contains duplicate entries")
+                    total_expectations += len(exps)
+
+    trigger_path = evals_dir / "trigger-evals.json"
+    if trigger_path.is_file():
+        rel = trigger_path.relative_to(repo_root)
+        try:
+            tdata = json.loads(trigger_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"{rel}: invalid JSON ({exc})")
+        else:
+            if not isinstance(tdata, list) or not tdata:
+                errors.append(f"{rel}: must be a non-empty JSON array")
+            else:
+                has_pos = False
+                has_neg = False
+                for idx, item in enumerate(tdata):
+                    if not isinstance(item, dict):
+                        errors.append(f"{rel}: item[{idx}] must be an object")
+                        continue
+                    q = item.get("query")
+                    st = item.get("should_trigger")
+                    if not isinstance(q, str) or not q.strip():
+                        errors.append(f"{rel}: item[{idx}].query must be a non-empty string")
+                    if not isinstance(st, bool):
+                        errors.append(f"{rel}: item[{idx}].should_trigger must be a boolean")
+                    elif st:
+                        has_pos = True
+                    else:
+                        has_neg = True
+                if not (has_pos and has_neg):
+                    errors.append(f"{rel}: must contain both should_trigger=true and should_trigger=false cases")
+
+    bench_path = evals_dir / "benchmark.json"
+    if bench_path.is_file():
+        rel = bench_path.relative_to(repo_root)
+        try:
+            bdata = json.loads(bench_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"{rel}: invalid JSON ({exc})")
+        else:
+            if not isinstance(bdata, dict):
+                errors.append(f"{rel}: root must be a JSON object")
+            else:
+                meta = bdata.get("metadata", {})
+                if meta.get("skill_name") != skill_dir.name:
+                    errors.append(f"{rel}: metadata.skill_name {meta.get('skill_name')!r} != {skill_dir.name!r}")
+                if eval_count is not None and meta.get("eval_count") != eval_count:
+                    errors.append(f"{rel}: metadata.eval_count ({meta.get('eval_count')}) != evals.json ({eval_count})")
+                if total_expectations is not None and meta.get("total_expectations") != total_expectations:
+                    errors.append(
+                        f"{rel}: metadata.total_expectations ({meta.get('total_expectations')}) != evals.json ({total_expectations})"
+                    )
+
+                per_eval = bdata.get("evals", [])
+                summary = bdata.get("summary", {})
+                if isinstance(per_eval, list) and isinstance(summary, dict):
+                    sum_bl_p = sum(e.get("without_skill", {}).get("passed", 0) for e in per_eval if isinstance(e, dict))
+                    sum_bl_t = sum(e.get("without_skill", {}).get("total", 0) for e in per_eval if isinstance(e, dict))
+                    sum_ws_p = sum(e.get("with_skill", {}).get("passed", 0) for e in per_eval if isinstance(e, dict))
+                    sum_ws_t = sum(e.get("with_skill", {}).get("total", 0) for e in per_eval if isinstance(e, dict))
+
+                    bl_sum = summary.get("without_skill", {})
+                    ws_sum = summary.get("with_skill", {})
+                    if bl_sum.get("passed") != sum_bl_p or bl_sum.get("total") != sum_bl_t:
+                        errors.append(f"{rel}: summary.without_skill does not match sum of per-eval counts")
+                    if ws_sum.get("passed") != sum_ws_p or ws_sum.get("total") != sum_ws_t:
+                        errors.append(f"{rel}: summary.with_skill does not match sum of per-eval counts")
+
+    return errors, warnings
+
+
 def validate_skill(skill_dir: Path, repo_root: Path) -> tuple[list[str], list[str], dict[str, int | str]]:
     """Validate a single skill directory. Returns (errors, warnings, stats)."""
     errors: list[str] = []
@@ -232,6 +363,10 @@ def validate_skill(skill_dir: Path, repo_root: Path) -> tuple[list[str], list[st
                         anchor_cache[target_path] = collect_anchors(target_path.read_text(encoding="utf-8"))
                     if anchor not in anchor_cache[target_path]:
                         errors.append(f"{rel_md}:{line_no}: broken anchor #{anchor} in {target!r}")
+
+    eval_errs, eval_warns = validate_evals(skill_dir, repo_root)
+    errors.extend(eval_errs)
+    warnings.extend(eval_warns)
 
     stats = {
         "name": skill_dir.name,

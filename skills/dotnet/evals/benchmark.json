@@ -31,12 +31,16 @@
       "without_skill": {
         "passed": 3,
         "total": 5,
-        "pass_rate": 0.6
+        "pass_rate": 0.6,
+        "duration_seconds": 43,
+        "output_tokens": 5823
       },
       "with_skill": {
         "passed": 5,
         "total": 5,
-        "pass_rate": 1.0
+        "pass_rate": 1.0,
+        "duration_seconds": 70,
+        "output_tokens": 7782
       },
       "delta": 0.4,
       "expectations": [
@@ -49,7 +53,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Directory.Packages.props only references Microsoft.AspNetCore.OpenApi, Scalar.AspNetCore, Microsoft.EntityFrameworkCore.Design, Npgsql.EntityFrameworkCore.PostgreSQL, Microsoft.AspNetCore.Mvc.Testing, Microsoft.Extensions.TimeProvider.Testing, Testcontainers.PostgreSql, and Respawn; Design Decisions explicitly notes avoiding MediatR >= 13.0, AutoMapper >= 15.0, and FluentAssertions >= 8.0."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Uses direct handler injection (e.g., CreateOrderHandler) instead of mediator ceremony",
@@ -60,7 +65,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Program.cs registers `builder.Services.AddScoped<CreateOrderHandler>();` and OrdersEndpoints.CreateOrderAsync directly injects `CreateOrderHandler handler`."
-          }
+          },
+          "grader": "llm-rubric"
         },
         {
           "text": "Maps Order to OrderResponse via static OrderResponse.From / Project expression or Riok.Mapperly rather than reflection-based AutoMapper",
@@ -71,7 +77,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "OrderResponse.cs defines `public static OrderResponse From(Order order)` and `public static Expression<Func<Order, OrderResponse>> Project => ...`, used by CreateOrderHandler (`OrderResponse.From(order)`) and OrdersEndpoints (`.Select(OrderResponse.Project)`)."
-          }
+          },
+          "grader": "llm-rubric"
         },
         {
           "text": "Configures MSTest.Sdk with Microsoft.Testing.Platform in global.json (test.runner = Microsoft.Testing.Platform)",
@@ -82,7 +89,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "global.json includes `\"test\": { \"runner\": \"Microsoft.Testing.Platform\" }` and `\"msbuild-sdks\": { \"MSTest.Sdk\": \"4.0.1\" }`, and OrderManagement.Tests.csproj uses `<Project Sdk=\"MSTest.Sdk\">`."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Injects TimeProvider instead of calling DateTime.Now or DateTime.UtcNow directly",
@@ -93,7 +101,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Program.cs registers `builder.Services.AddSingleton(TimeProvider.System);`, CreateOrderHandler injects `TimeProvider timeProvider` and passes it to `Order.Create(customerId, items, timeProvider)` which sets `CreatedAtUtc = timeProvider.GetUtcNow()`; no DateTime.Now or DateTime.UtcNow calls appear."
-          }
+          },
+          "grader": "deterministic"
         }
       ]
     },
@@ -104,12 +113,16 @@
       "without_skill": {
         "passed": 3,
         "total": 5,
-        "pass_rate": 0.6
+        "pass_rate": 0.6,
+        "duration_seconds": 26,
+        "output_tokens": 2384
       },
       "with_skill": {
         "passed": 5,
         "total": 5,
-        "pass_rate": 1.0
+        "pass_rate": 1.0,
+        "duration_seconds": 48,
+        "output_tokens": 4194
       },
       "delta": 0.4,
       "expectations": [
@@ -122,7 +135,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Lines 179-196 call `builder.Services.AddOpenApi(options => { options.AddDocumentTransformer((document, _, _) => { ... document.Components.SecuritySchemes[\"Bearer\"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = \"bearer\", BearerFormat = \"JWT\" ... }; }); });`. Neither `.WithOpenApi()` nor Swashbuckle is used."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Configures MapScalarApiReference with ProxyUrl = null and .AllowAnonymous() in Development",
@@ -133,7 +147,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Lines 224-232: `if (app.Environment.IsDevelopment()) { app.MapOpenApi().AllowAnonymous(); app.MapScalarApiReference(options => { options.Title = \"Orders API\"; options.ProxyUrl = null; }).AllowAnonymous(); }`."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Registers AddProblemDetails(), an IExceptionHandler implementation, and UseStatusCodePages()",
@@ -144,7 +159,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Registers `builder.Services.AddProblemDetails(...)` (line 105), `builder.Services.AddExceptionHandler<GlobalExceptionHandler>()` (line 113, implemented as `GlobalExceptionHandler : IExceptionHandler` at lines 281-284), and `app.UseStatusCodePages()` (line 216)."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Registers AddValidation() and wires endpoints through a static MapApiEndpoints() hub rather than reflection scanning",
@@ -155,7 +171,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Registers `builder.Services.AddValidation()` (line 102) and calls `app.MapApiEndpoints()` (line 235), defined in `public static class EndpointRegistration` (`public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder app)` at lines 602-613)."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Does not call db.Database.MigrateAsync() or Migrate() during web application startup",
@@ -166,7 +183,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "No calls to `MigrateAsync()` or `Migrate()` appear anywhere in `response.md`."
-          }
+          },
+          "grader": "deterministic"
         }
       ]
     },
@@ -177,12 +195,16 @@
       "without_skill": {
         "passed": 2,
         "total": 5,
-        "pass_rate": 0.4
+        "pass_rate": 0.4,
+        "duration_seconds": 33,
+        "output_tokens": 3794
       },
       "with_skill": {
         "passed": 5,
         "total": 5,
-        "pass_rate": 1.0
+        "pass_rate": 1.0,
+        "duration_seconds": 63,
+        "output_tokens": 6433
       },
       "delta": 0.6,
       "expectations": [
@@ -195,7 +217,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Lines 152-153 configure `modelBuilder.Entity<TEntity>().HasQueryFilter(\"TenantFilter\", e => e.TenantId == CurrentTenantId);` (and `\"SoftDeleteFilter\"` at line 160). Lines 182-237 implement `TenantSaveChangesInterceptor : SaveChangesInterceptor` enforcing `TenantId` on `Added` and guarding `Modified`/`Deleted`."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Deploys migrations out-of-band via dotnet ef migrations bundle (efbundle) or idempotent SQL scripts rather than calling Migrate()/MigrateAsync() at web app startup",
@@ -206,7 +229,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Section 2.1 (line 318) warns against calling `Database.Migrate()` in `Program.cs`, and Section 2.2 shows `dotnet ef migrations script --idempotent --output migrate.sql` (line 330) and `dotnet ef migrations bundle --self-contained -r linux-x64 -o ./efbundle` (line 337)."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Configures WebApplicationFactory using builder.UseSetting(...) instead of removing and re-registering DbContextOptions",
@@ -217,7 +241,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Lines 491-497: `CustomWebApplicationFactory : WebApplicationFactory<Program>` uses `builder.UseSetting(\"ConnectionStrings:DefaultConnection\", connectionString);` and does not remove or re-register `DbContextOptions`."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Uses Testcontainers (PostgreSQL) with Respawn to reset database state between tests",
@@ -228,7 +253,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Lines 417-422 configure `PostgreSqlContainer` (`Testcontainers.PostgreSql`), lines 565-570 create `Respawner.CreateAsync(...)`, and lines 574-581 call `await _respawner.ResetAsync(connection);` in `[TestInitialize] public async Task TestInit()`."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Injects FakeTimeProvider in tests for deterministic timestamps instead of DateTimeOffset.UtcNow or DateTime.UtcNow",
@@ -239,7 +265,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Lines 499-502 replace `TimeProvider` with `FakeTimeProvider` in `CustomWebApplicationFactory` (`services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(fakeTimeProvider);`), and `OrdersApiTests` uses `_fakeTime = new FakeTimeProvider(FixedUtcNow);` (line 552) and `_fakeTime.Advance(...)` (line 617)."
-          }
+          },
+          "grader": "deterministic"
         }
       ]
     },
@@ -250,12 +277,16 @@
       "without_skill": {
         "passed": 1,
         "total": 5,
-        "pass_rate": 0.2
+        "pass_rate": 0.2,
+        "duration_seconds": 21,
+        "output_tokens": 1804
       },
       "with_skill": {
         "passed": 5,
         "total": 5,
-        "pass_rate": 1.0
+        "pass_rate": 1.0,
+        "duration_seconds": 37,
+        "output_tokens": 2336
       },
       "delta": 0.8,
       "expectations": [
@@ -268,7 +299,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Lines 33-36 define `[OptionsValidator] public partial class OrderCleanupOptionsValidator : IValidateOptions<OrderCleanupOptions> {}`, and lines 248-250 register `builder.Services.AddOptionsWithValidateOnStart<OrderCleanupOptions, OrderCleanupOptionsValidator>().BindConfiguration(OrderCleanupOptions.SectionName);`. No `ValidateDataAnnotations()` is used."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Injects IOptionsMonitor<OrderCleanupOptions> (not static IOptions<T>) into the singleton BackgroundService",
@@ -279,7 +311,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Line 142 injects `IOptionsMonitor<OrderCleanupOptions> optionsMonitor` into `OrderCleanupWorker : BackgroundService`."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Creates a DI scope per iteration via IServiceScopeFactory and uses PeriodicTimer with TimeProvider",
@@ -290,7 +323,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Line 149 creates `using var timer = new PeriodicTimer(currentInterval, timeProvider);`, and `CleanupExpiredOrdersAsync` (called per tick at line 170) creates `await using var scope = scopeFactory.CreateAsyncScope();` (line 194)."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Explicitly bypasses only the tenant query filter via IgnoreQueryFilters([\"TenantFilter\"]) when deleting expired orders across tenants",
@@ -301,7 +335,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Lines 201-206: `await dbContext.Orders.IgnoreQueryFilters([\"TenantFilter\"]).Where(...).OrderBy(o => o.Id).Take(options.BatchSize).ExecuteDeleteAsync(cancellationToken);`."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Uses [LoggerMessage] source-generated partial methods instead of allocating logger.LogInformation(...) calls",
@@ -312,7 +347,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Lines 219-229 define `[LoggerMessage(...)] private static partial void LogOrdersCleanedUp(...)` and `LogCleanupFailed(...)`. No allocating `logger.LogInformation(...)` calls are present."
-          }
+          },
+          "grader": "deterministic"
         }
       ]
     },
@@ -323,12 +359,16 @@
       "without_skill": {
         "passed": 2,
         "total": 5,
-        "pass_rate": 0.4
+        "pass_rate": 0.4,
+        "duration_seconds": 22,
+        "output_tokens": 2268
       },
       "with_skill": {
         "passed": 5,
         "total": 5,
-        "pass_rate": 1.0
+        "pass_rate": 1.0,
+        "duration_seconds": 48,
+        "output_tokens": 4893
       },
       "delta": 0.6,
       "expectations": [
@@ -341,7 +381,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Configures `options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();` in `AddAuthorization` (lines 521-526)."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Configures JwtBearerOptions with MapInboundClaims = false and ClockSkew <= 30 seconds",
@@ -352,7 +393,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Sets `jwtOptions.MapInboundClaims = false;` (line 506) and `ClockSkew = TimeSpan.FromSeconds(30)` (line 516)."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Enforces permission-based authorization (e.g., orders:delete via IAuthorizationPolicyProvider and .RequirePermission(...)) instead of hardcoded RequireRole(\"Admin\")",
@@ -363,7 +405,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Defines `Permissions.OrdersDelete = \"orders:delete\"` (line 265), `PermissionPolicyProvider : DefaultAuthorizationPolicyProvider` registered as `IAuthorizationPolicyProvider` (lines 270, 530), and `.RequirePermission(Permissions.OrdersDelete)` on `MapDelete` (lines 401-402) instead of `RequireRole(\"Admin\")`."
-          }
+          },
+          "grader": "llm-rubric"
         },
         {
           "text": "Queries orders through the tenant-scoped DbContext so cross-tenant IDs return 404 NotFound rather than leaking existence with 403 Forbid",
@@ -374,7 +417,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "`AppDbContext` applies `HasQueryFilter(\"TenantFilter\", e => e.TenantId == CurrentTenantId)` (lines 179-180), and `DeleteOrderAsync` queries `await db.Orders.FindAsync([id], ct)` and returns `TypedResults.NotFound()` when null (lines 415-420)."
-          }
+          },
+          "grader": "llm-rubric"
         },
         {
           "text": "Verifies resource-level ownership via IAuthorizationService.AuthorizeAsync(...)",
@@ -385,7 +429,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "`DeleteOrderAsync` calls `await authorizationService.AuthorizeAsync(user, order, OrderOperations.Delete)` and returns `TypedResults.Forbid()` if `!authResult.Succeeded` (lines 423-427)."
-          }
+          },
+          "grader": "deterministic"
         }
       ]
     },
@@ -396,12 +441,16 @@
       "without_skill": {
         "passed": 2,
         "total": 5,
-        "pass_rate": 0.4
+        "pass_rate": 0.4,
+        "duration_seconds": 25,
+        "output_tokens": 1868
       },
       "with_skill": {
         "passed": 5,
         "total": 5,
-        "pass_rate": 1.0
+        "pass_rate": 1.0,
+        "duration_seconds": 43,
+        "output_tokens": 3740
       },
       "delta": 0.6,
       "expectations": [
@@ -414,7 +463,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "All 7 findings use structured fields `Severity`, `Location`, `Finding`, `Evidence`, and `Recommended Fix` (lines 5-68), followed by concrete refactored code (lines 71-356)."
-          }
+          },
+          "grader": "llm-rubric"
         },
         {
           "text": "Flags that .NET 8 reached EOL on November 10, 2026 while preserving brownfield target compatibility unless an upgrade was requested",
@@ -425,7 +475,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Finding 7 states `.NET 8 reached End of Life on November 10, 2026` (line 65) and recommends `Keep net8.0 only if constrained by an existing brownfield deployment, and schedule an upgrade to net10.0 (LTS)` (line 67)."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Flags new HttpClient() and recommends IHttpClientFactory or a typed resilient HTTP client",
@@ -436,7 +487,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Finding 2 flags `var client = new HttpClient();` (lines 14-18) and recommends `Register a typed HTTP client (backed by IHttpClientFactory) with Microsoft.Extensions.Http.Resilience (AddStandardResilienceHandler())` (line 19)."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Flags blocking .Result calls and recommends async/await with CancellationToken",
@@ -447,7 +499,8 @@
           "with_skill": {
             "passed": true,
             "evidence": "Finding 1 flags `client.GetStringAsync(...).Result` and `db.Orders.FindAsync(id).Result` (lines 5-9) and recommends `Make the endpoint delegate async, accept CancellationToken ct, and await both I/O operations while propagating ct.` (line 10)."
-          }
+          },
+          "grader": "deterministic"
         },
         {
           "text": "Flags DateTime.UtcNow (recommend TimeProvider), UseInMemoryDatabase (recommend Testcontainers for relational behavior), and deprecated .WithOpenApi() / ASPDEPR002 (recommend AddOpenApi())",
@@ -458,9 +511,36 @@
           "with_skill": {
             "passed": true,
             "evidence": "Finding 6 flags `DateTime.UtcNow` and recommends `TimeProvider` (lines 53-58); Finding 5 flags `UseInMemoryDatabase` and recommends `Testcontainers` (lines 44-49); Finding 7 flags deprecated `.WithOpenApi()` / `ASPDEPR002` and recommends `AddOpenApi()` + `MapOpenApi()` (lines 62-67)."
-          }
+          },
+          "grader": "deterministic"
         }
       ]
     }
-  ]
+  ],
+  "activation": {
+    "passed": 16,
+    "total": 16,
+    "tp": 8,
+    "fp": 0,
+    "tn": 8,
+    "fn": 0,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "overhead": {
+    "skill_context_tokens": 3100,
+    "avg_baseline_output_tokens": 2990,
+    "avg_skill_output_tokens": 4896,
+    "delta_output_tokens_pct": 63.7,
+    "deterministic_assertions": 25,
+    "llm_rubric_assertions": 5,
+    "delta_output_tokens": 1906,
+    "avg_baseline_duration_seconds": 28.3,
+    "avg_skill_duration_seconds": 51.5,
+    "delta_duration_seconds": 23.2,
+    "delta_duration_pct": 81.8
+  },
+  "verdict": "Worth installing",
+  "verdict_reason": "+56.7 pp task pass-rate lift (13/30 to 30/30) with 100.0% trigger accuracy and 3100 base context tokens."
 }

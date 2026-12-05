@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.6] - 2026-12-06
+
+### Added
+- `scripts/grade_deterministic.py`: Added deterministic Python grader for the 25 programmatic assertions in `skills/dotnet/evals/evals.json`.
+- `scripts/validate_skills.py`: Added `validate_evals()` quality gate validating `evals.json`, `trigger-evals.json`, and `benchmark.json` schema and count sync.
+- `skills/dotnet/evals/benchmark.json` & `docs/`: Added blind trigger activation accuracy (`16/16`, `100%`), aggregate and per-eval `Δ Tokens` / `Δ Time` overhead, deterministic vs. LLM-rubric grader tags (`25` / `5`), and `Worth installing` verdict.
+
 ## [1.4.5] - 2026-12-05
 
 ### Added

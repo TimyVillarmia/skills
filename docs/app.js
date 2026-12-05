@@ -620,7 +620,8 @@
       if (row.evalLabel) {
         var tag = document.createElement("span");
         tag.className = "rule-eval-tag";
-        tag.textContent = "Eval " + row.evalId + ": " + row.evalLabel;
+        var graderLabel = row.grader === "llm-rubric" ? "LLM rubric" : "Deterministic";
+        tag.textContent = "Eval " + row.evalId + ": " + row.evalLabel + " · " + graderLabel;
         thRule.appendChild(tag);
       }
       thRule.appendChild(document.createTextNode(row.rule));
@@ -668,12 +669,61 @@
       liftWrap.appendChild(liftNote);
 
       evalOverviewSummary.appendChild(liftWrap);
+      if (m.verdict) {
+        var verdictLine = document.createElement("p");
+        verdictLine.className = "eval-verdict";
+        verdictLine.textContent = "Verdict: " + m.verdict;
+        evalOverviewSummary.appendChild(verdictLine);
+      }
       evalOverviewSummary.appendChild(
         buildMetricBar("With dotnet Skill", m.skillPassed, m.totalExpectations, m.skillRate, "is-skill")
       );
       evalOverviewSummary.appendChild(
         buildMetricBar("Without Skill (Baseline)", m.baselinePassed, m.totalExpectations, m.baselineRate, "is-baseline")
       );
+
+      if (data.evalBenchmark.activation && data.evalBenchmark.overhead) {
+        var act = data.evalBenchmark.activation;
+        var ov = data.evalBenchmark.overhead;
+        var dl = document.createElement("dl");
+        dl.className = "eval-telemetry";
+
+        var telemetryItems = [
+          {
+            term: "Activation",
+            val: act.passed + "/" + act.total + " (" + act.accuracy + "%)"
+          },
+          {
+            term: "Δ Tokens",
+            val: "~" + (ov.avgBaselineOutputTokens / 1000).toFixed(1) + "k → ~" + (ov.avgSkillOutputTokens / 1000).toFixed(1) + "k (+" + ov.deltaOutputTokensPct + "% out, ~" + (ov.skillContextTokens / 1000).toFixed(1) + "k ctx)"
+          },
+          {
+            term: "Δ Time",
+            val: ov.avgBaselineDurationSec + "s → " + ov.avgSkillDurationSec + "s (+" + ov.deltaDurationSec + "s)"
+          },
+          {
+            term: "Grader mix",
+            val: ov.deterministicCount + " deterministic / " + ov.llmRubricCount + " rubric"
+          }
+        ];
+
+        telemetryItems.forEach(function (item) {
+          var wrap = document.createElement("div");
+          wrap.className = "eval-telemetry-item";
+
+          var dt = document.createElement("dt");
+          dt.textContent = item.term;
+
+          var dd = document.createElement("dd");
+          dd.textContent = item.val;
+
+          wrap.appendChild(dt);
+          wrap.appendChild(dd);
+          dl.appendChild(wrap);
+        });
+
+        evalOverviewSummary.appendChild(dl);
+      }
     }
 
     if (evalMatrix && data.evalBenchmark.evals) {
@@ -684,9 +734,21 @@
         btn.setAttribute("data-eval-id", String(ev.id));
         btn.setAttribute("aria-pressed", "false");
 
+        var titleGroup = document.createElement("span");
+        titleGroup.className = "eval-row-title-group";
+
         var title = document.createElement("span");
         title.className = "eval-row-label";
         title.textContent = "Eval " + ev.id + ": " + ev.label;
+
+        var rowMeta = document.createElement("span");
+        rowMeta.className = "eval-row-meta";
+        rowMeta.textContent =
+          ev.baselineSec + "s → " + ev.skillSec + "s · " +
+          (ev.baselineTokens / 1000).toFixed(1) + "k → " + (ev.skillTokens / 1000).toFixed(1) + "k tok";
+
+        titleGroup.appendChild(title);
+        titleGroup.appendChild(rowMeta);
 
         var bars = document.createElement("span");
         bars.className = "eval-row-bars";
@@ -716,7 +778,7 @@
         score.className = "eval-row-score";
         score.textContent = ev.baseline + "/" + ev.total + " → " + ev.skill + "/" + ev.total;
 
-        btn.appendChild(title);
+        btn.appendChild(titleGroup);
         btn.appendChild(bars);
         btn.appendChild(score);
 
