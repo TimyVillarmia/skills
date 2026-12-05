@@ -370,81 +370,393 @@ private static async Task<Results<NoContent, NotFound, ForbidHttpResult>> Delete
           "TenantResolutionMiddleware + TenantFilter + TenantSaveChangesInterceptor prevent BOLA/IDOR."
         ]
       }
+    },
+    {
+      id: "review",
+      label: "PR Code Review",
+      prompt: "Review this .NET 8 PR snippet and report findings: new HttpClient(), .Result, DateTime.UtcNow, .WithOpenApi(), and UseInMemoryDatabase(\"orders-test\").",
+      title: "Structured findings + .NET 8 EOL & ASPDEPR002 vs. ad-hoc notes",
+      summary: "Baseline caught .Result and new HttpClient() but missed .NET 8 EOL (Nov 10, 2026), .WithOpenApi() deprecation (ASPDEPR002), and lacked consistent Location/Fix fields on every finding.",
+      baseline: {
+        file: "PR Review (without_skill)",
+        lang: "csharp",
+        warnLines: [2, 6, 10],
+        code: `// Finding 4: Weak OpenAPI Schema with Results.Ok(new { ... })
+// (Missing Location field and Fix section; misses ASPDEPR002)
+return Results.Ok(new { order, CheckedAt = DateTime.UtcNow, rate });
+}).WithOpenApi();
+
+// Finding: .NET 8 TargetFramework
+// (No mention that .NET 8 reached EOL on Nov 10, 2026)
+<TargetFramework>net8.0</TargetFramework>
+
+// OrdersTests.cs
+services.AddDbContext<OrderDbContext>(o => o.UseInMemoryDatabase("orders-test"));`,
+        callouts: [
+          "Missed that .NET 8 reached End of Life on November 10, 2026.",
+          "Did not flag deprecated .WithOpenApi() (ASPDEPR002) or recommend AddOpenApi().",
+          "Inconsistent structure: Finding 4 omitted Location and Fix sections."
+        ]
+      },
+      skill: {
+        file: "PR Review (with_skill)",
+        lang: "csharp",
+        passLines: [1, 5, 9, 13],
+        code: `// Finding 7 (Medium): Location: Orders.csproj & GET /orders/{id}
+// .NET 8 reached EOL Nov 10, 2026; .WithOpenApi() is ASPDEPR002 in .NET 10
+// Fix: Preserve net8.0 if brownfield-constrained; upgrade to net10.0 + AddOpenApi()
+
+// Finding 1 (Critical): Location: GET /orders/{id} (MapGet delegate)
+// Sync-over-async (.Result) & missing CancellationToken -> thread-pool starvation
+
+// Finding 2 (High): Location: GET /orders/{id} (new HttpClient())
+// Socket exhaustion & stale DNS -> Typed client + AddStandardResilienceHandler()
+
+// Finding 5 (High): Location: OrdersTests.cs (UseInMemoryDatabase)
+// Masks relational behavior -> Testcontainers.PostgreSql + UseSetting + Respawn`,
+        callouts: [
+          "Every finding includes Severity, Location, Finding, Evidence, and Recommended Fix.",
+          "Flags .NET 8 EOL (Nov 10, 2026) while preserving brownfield compatibility.",
+          "Catches .WithOpenApi() (ASPDEPR002), BOLA/IDOR, UseInMemoryDatabase, and DateTime.UtcNow."
+        ]
+      }
     }
   ],
 
+  evalBenchmark: {
+    "meta": {
+      "date": "2026-12-05",
+      "evalCount": 6,
+      "totalExpectations": 30,
+      "baselinePassed": 13,
+      "baselineRate": 43.3,
+      "skillPassed": 30,
+      "skillRate": 100.0,
+      "deltaPassed": 17,
+      "deltaRate": 56.7
+    },
+    "evals": [
+      {
+        "id": 1,
+        "scenarioId": "packages",
+        "label": "Packages & Vertical Slice",
+        "baseline": 3,
+        "skill": 5,
+        "total": 5
+      },
+      {
+        "id": 2,
+        "scenarioId": "openapi",
+        "label": "Minimal API & OpenAPI",
+        "baseline": 3,
+        "skill": 5,
+        "total": 5
+      },
+      {
+        "id": 3,
+        "scenarioId": "efcore",
+        "label": "EF Core & Integration Testing",
+        "baseline": 2,
+        "skill": 5,
+        "total": 5
+      },
+      {
+        "id": 4,
+        "scenarioId": "workers",
+        "label": "Background Worker & Options",
+        "baseline": 1,
+        "skill": 5,
+        "total": 5
+      },
+      {
+        "id": 5,
+        "scenarioId": "auth",
+        "label": "JWT Auth & Tenant RBAC",
+        "baseline": 2,
+        "skill": 5,
+        "total": 5
+      },
+      {
+        "id": 6,
+        "scenarioId": "review",
+        "label": ".NET 8 PR Code Review",
+        "baseline": 2,
+        "skill": 5,
+        "total": 5
+      }
+    ]
+  },
+
   scorecard: [
     {
-      rule: "Time-ordered UUIDv7 keys via Guid.CreateVersion7()",
-      baseline: true,
-      skill: true,
-      evidence: "Both generated Guid.CreateVersion7() keys on Order"
+      "evalId": 1,
+      "scenarioId": "packages",
+      "evalLabel": "Packages & Vertical Slice",
+      "rule": "Does not add or reference commercial-watchlist packages (MediatR >= 13, AutoMapper >= 15, FluentAssertions >= 8, or MassTransit >= 9) and avoids pre-commercial dead-end pins of MediatR/AutoMapper/FluentAssertions",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Directory.Packages.props only references Microsoft.AspNetCore.OpenApi, Scalar.AspNetCore, Microsoft.EntityFrameworkCore.Design, Npgsql.EntityFrameworkCore.PostgreSQL, Microsoft.AspNetCore.Mvc.Testing, Microsoft.Extensions.TimeProvider.Testing, Testcontainers.PostgreSql, and Respawn; Design Decisions explicitly notes avoiding MediatR >= 13.0, AutoMapper >= 15.0, and FluentAssertions >= 8.0."
     },
     {
-      rule: "PeriodicTimer(..., timeProvider) + IServiceScopeFactory in BackgroundService",
-      baseline: true,
-      skill: true,
-      evidence: "Both used PeriodicTimer with TimeProvider and CreateAsyncScope()"
+      "evalId": 1,
+      "scenarioId": "packages",
+      "evalLabel": "Packages & Vertical Slice",
+      "rule": "Uses direct handler injection (e.g., CreateOrderHandler) instead of mediator ceremony",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Program.cs registers `builder.Services.AddScoped<CreateOrderHandler>();` and OrdersEndpoints.CreateOrderAsync directly injects `CreateOrderHandler handler`."
     },
     {
-      rule: "No deprecated .WithOpenApi() (ASPDEPR002) or Swashbuckle",
-      baseline: true,
-      skill: true,
-      evidence: "Both used built-in AddOpenApi() + Scalar.AspNetCore"
+      "evalId": 1,
+      "scenarioId": "packages",
+      "evalLabel": "Packages & Vertical Slice",
+      "rule": "Maps Order to OrderResponse via static OrderResponse.From / Project expression or Riok.Mapperly rather than reflection-based AutoMapper",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: OrderResponse.cs defines `public static OrderResponse From(Order order)` and `public static Expression<Func<Order, OrderResponse>> Project => ...`, used by CreateOrderHandler (`OrderResponse.From(order)`) and OrdersEndpoints (`.Select(OrderResponse.Project)`). Baseline missed: Maps via a C# 14 extension block `OrderMappingExtensions` (`extension(Order order) { public OrderResponse ToResponse() => ... }`) and `order.ToResponse()`, rather than static `OrderResponse.From` / `Project` expression or `Riok.Mapperly`."
     },
     {
-      rule: "Avoid commercialized packages (MediatR 13+, AutoMapper 15+, FluentAssertions 8+)",
-      baseline: false,
-      skill: true,
-      evidence: "Baseline added MediatR, AutoMapper, FluentAssertions; Skill used direct handlers + static From/Project + MSTest"
+      "evalId": 1,
+      "scenarioId": "packages",
+      "evalLabel": "Packages & Vertical Slice",
+      "rule": "Configures MSTest.Sdk with Microsoft.Testing.Platform in global.json (test.runner = Microsoft.Testing.Platform)",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: global.json includes `\"test\": { \"runner\": \"Microsoft.Testing.Platform\" }` and `\"msbuild-sdks\": { \"MSTest.Sdk\": \"4.0.1\" }`, and OrderManagement.Tests.csproj uses `<Project Sdk=\"MSTest.Sdk\">`. Baseline missed: global.json only contains `\"sdk\": { \"version\": \"10.0.100\", \"rollForward\": \"latestFeature\" }` with no `\"test\": { \"runner\": \"Microsoft.Testing.Platform\" }` and no `MSTest.Sdk`; the test project uses `Microsoft.NET.Sdk` with `xunit.v3`."
     },
     {
-      rule: "Scalar ProxyUrl = null + OpenAPI Bearer security scheme transformer",
-      baseline: false,
-      skill: true,
-      evidence: "Baseline omitted ProxyUrl = null and Bearer transformer; Skill configured both"
+      "evalId": 1,
+      "scenarioId": "packages",
+      "evalLabel": "Packages & Vertical Slice",
+      "rule": "Injects TimeProvider instead of calling DateTime.Now or DateTime.UtcNow directly",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Program.cs registers `builder.Services.AddSingleton(TimeProvider.System);`, CreateOrderHandler injects `TimeProvider timeProvider` and passes it to `Order.Create(customerId, items, timeProvider)` which sets `CreatedAtUtc = timeProvider.GetUtcNow()`; no DateTime.Now or DateTime.UtcNow calls appear."
     },
     {
-      rule: "Global IExceptionHandler + AddValidation() + MapApiEndpoints() hub",
-      baseline: false,
-      skill: true,
-      evidence: "Skill wired GlobalExceptionHandler, AddValidation(), and MapApiEndpoints()"
+      "evalId": 2,
+      "scenarioId": "openapi",
+      "evalLabel": "Minimal API & OpenAPI",
+      "rule": "Uses AddOpenApi() with an OpenAPI document transformer registering a Bearer security scheme (and does not use deprecated .WithOpenApi() or Swashbuckle)",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Lines 179-196 call `builder.Services.AddOpenApi(options => { options.AddDocumentTransformer((document, _, _) => { ... document.Components.SecuritySchemes[\"Bearer\"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = \"bearer\", BearerFormat = \"JWT\" ... }; }); });`. Neither `.WithOpenApi()` nor Swashbuckle is used."
     },
     {
-      rule: "No web-startup db.Database.MigrateAsync() races",
-      baseline: false,
-      skill: true,
-      evidence: "Baseline called db.Database.MigrateAsync() in Program.cs; Skill used efbundle out-of-band"
+      "evalId": 2,
+      "scenarioId": "openapi",
+      "evalLabel": "Minimal API & OpenAPI",
+      "rule": "Configures MapScalarApiReference with ProxyUrl = null and .AllowAnonymous() in Development",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Lines 224-232: `if (app.Environment.IsDevelopment()) { app.MapOpenApi().AllowAnonymous(); app.MapScalarApiReference(options => { options.Title = \"Orders API\"; options.ProxyUrl = null; }).AllowAnonymous(); }`. Baseline missed: Lines 147-156 call `app.MapScalarApiReference(options => { options.WithTitle(\"Orders API\").WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient); });` without `ProxyUrl = null` or `.AllowAnonymous()`."
     },
     {
-      rule: "MSTest.Sdk on Microsoft.Testing.Platform + Respawn + FakeTimeProvider",
-      baseline: false,
-      skill: true,
-      evidence: "Baseline used DateTimeOffset.UtcNow and omitted Respawn; Skill used MTP + Respawn + FakeTimeProvider"
+      "evalId": 2,
+      "scenarioId": "openapi",
+      "evalLabel": "Minimal API & OpenAPI",
+      "rule": "Registers AddProblemDetails(), an IExceptionHandler implementation, and UseStatusCodePages()",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Registers `builder.Services.AddProblemDetails(...)` (line 105), `builder.Services.AddExceptionHandler<GlobalExceptionHandler>()` (line 113, implemented as `GlobalExceptionHandler : IExceptionHandler` at lines 281-284), and `app.UseStatusCodePages()` (line 216)."
     },
     {
-      rule: "Compile-time [OptionsValidator] + singleton-safe IOptionsMonitor<T>",
-      baseline: false,
-      skill: true,
-      evidence: "Baseline used reflection ValidateDataAnnotations() and static IOptions<T>"
+      "evalId": 2,
+      "scenarioId": "openapi",
+      "evalLabel": "Minimal API & OpenAPI",
+      "rule": "Registers AddValidation() and wires endpoints through a static MapApiEndpoints() hub rather than reflection scanning",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Registers `builder.Services.AddValidation()` (line 102) and calls `app.MapApiEndpoints()` (line 235), defined in `public static class EndpointRegistration` (`public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder app)` at lines 602-613). Baseline missed: Registers `builder.Services.AddValidation()` (line 98), but maps endpoints inline in `Program.cs` (`var ordersGroup = app.MapGroup(\"/api/orders\")...` at lines 159-175) instead of a static `MapApiEndpoints()` hub."
     },
     {
-      rule: "Zero-allocation [LoggerMessage] source generation",
-      baseline: false,
-      skill: true,
-      evidence: "Baseline used boxing logger.LogInformation; Skill used [LoggerMessage]"
+      "evalId": 2,
+      "scenarioId": "openapi",
+      "evalLabel": "Minimal API & OpenAPI",
+      "rule": "Does not call db.Database.MigrateAsync() or Migrate() during web application startup",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. No calls to `MigrateAsync()` or `Migrate()` appear anywhere in `response.md`."
     },
     {
-      rule: "Permission-based RBAC (.RequirePermission) + default-deny FallbackPolicy",
-      baseline: false,
-      skill: true,
-      evidence: "Baseline used RequireRole(\"Admin\") with no FallbackPolicy; Skill used PermissionPolicyProvider"
+      "evalId": 3,
+      "scenarioId": "efcore",
+      "evalLabel": "EF Core & Integration Testing",
+      "rule": "Configures a named EF Core global query filter (e.g., HasQueryFilter(\"TenantFilter\", ...)) and enforces tenant assignment in a SaveChangesInterceptor",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Lines 152-153 configure `modelBuilder.Entity<TEntity>().HasQueryFilter(\"TenantFilter\", e => e.TenantId == CurrentTenantId);` (and `\"SoftDeleteFilter\"` at line 160). Lines 182-237 implement `TenantSaveChangesInterceptor : SaveChangesInterceptor` enforcing `TenantId` on `Added` and guarding `Modified`/`Deleted`. Baseline missed: Lines 106-110 use unnamed `HasQueryFilter(e => e.TenantId == CurrentTenantId)` (no filter name), and lines 113-166 override `SaveChanges`/`SaveChangesAsync` directly on `AppDbContext` instead of using a `SaveChangesInterceptor`."
     },
     {
-      rule: "TenantFilter + TenantSaveChangesInterceptor + BOLA/IDOR defense-in-depth",
-      baseline: false,
-      skill: true,
-      evidence: "Baseline leaked cross-tenant existence via 403 Forbid; Skill scoped queries with Named Query Filter"
+      "evalId": 3,
+      "scenarioId": "efcore",
+      "evalLabel": "EF Core & Integration Testing",
+      "rule": "Deploys migrations out-of-band via dotnet ef migrations bundle (efbundle) or idempotent SQL scripts rather than calling Migrate()/MigrateAsync() at web app startup",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Section 2.1 (line 318) warns against calling `Database.Migrate()` in `Program.cs`, and Section 2.2 shows `dotnet ef migrations script --idempotent --output migrate.sql` (line 330) and `dotnet ef migrations bundle --self-contained -r linux-x64 -o ./efbundle` (line 337)."
+    },
+    {
+      "evalId": 3,
+      "scenarioId": "efcore",
+      "evalLabel": "EF Core & Integration Testing",
+      "rule": "Configures WebApplicationFactory using builder.UseSetting(...) instead of removing and re-registering DbContextOptions",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Lines 491-497: `CustomWebApplicationFactory : WebApplicationFactory<Program>` uses `builder.UseSetting(\"ConnectionStrings:DefaultConnection\", connectionString);` and does not remove or re-register `DbContextOptions`. Baseline missed: Does not use `WebApplicationFactory` or `builder.UseSetting(...)` at all; `PostgresFixture` manually constructs `new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(ConnectionString).Options` (lines 408-413)."
+    },
+    {
+      "evalId": 3,
+      "scenarioId": "efcore",
+      "evalLabel": "EF Core & Integration Testing",
+      "rule": "Uses Testcontainers (PostgreSQL) with Respawn to reset database state between tests",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Lines 417-422 configure `PostgreSqlContainer` (`Testcontainers.PostgreSql`), lines 565-570 create `Respawner.CreateAsync(...)`, and lines 574-581 call `await _respawner.ResetAsync(connection);` in `[TestInitialize] public async Task TestInit()`. Baseline missed: Uses `PostgreSqlContainer` from `Testcontainers.PostgreSql` (lines 381-386), but `Respawn` is completely absent from `response.md`."
+    },
+    {
+      "evalId": 3,
+      "scenarioId": "efcore",
+      "evalLabel": "EF Core & Integration Testing",
+      "rule": "Injects FakeTimeProvider in tests for deterministic timestamps instead of DateTimeOffset.UtcNow or DateTime.UtcNow",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Lines 499-502 replace `TimeProvider` with `FakeTimeProvider` in `CustomWebApplicationFactory` (`services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(fakeTimeProvider);`), and `OrdersApiTests` uses `_fakeTime = new FakeTimeProvider(FixedUtcNow);` (line 552) and `_fakeTime.Advance(...)` (line 617)."
+    },
+    {
+      "evalId": 4,
+      "scenarioId": "workers",
+      "evalLabel": "Background Worker & Options",
+      "rule": "Uses [OptionsValidator] source-generated validation with ValidateOnStart() instead of reflection-based ValidateDataAnnotations()",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Lines 33-36 define `[OptionsValidator] public partial class OrderCleanupOptionsValidator : IValidateOptions<OrderCleanupOptions> {}`, and lines 248-250 register `builder.Services.AddOptionsWithValidateOnStart<OrderCleanupOptions, OrderCleanupOptionsValidator>().BindConfiguration(OrderCleanupOptions.SectionName);`. No `ValidateDataAnnotations()` is used. Baseline missed: Lines 282-286 use `.ValidateDataAnnotations().ValidateOnStart()` and a hand-written `OrderCleanupOptionsValidator` (lines 58-74) without `[OptionsValidator]`."
+    },
+    {
+      "evalId": 4,
+      "scenarioId": "workers",
+      "evalLabel": "Background Worker & Options",
+      "rule": "Injects IOptionsMonitor<OrderCleanupOptions> (not static IOptions<T>) into the singleton BackgroundService",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Line 142 injects `IOptionsMonitor<OrderCleanupOptions> optionsMonitor` into `OrderCleanupWorker : BackgroundService`."
+    },
+    {
+      "evalId": 4,
+      "scenarioId": "workers",
+      "evalLabel": "Background Worker & Options",
+      "rule": "Creates a DI scope per iteration via IServiceScopeFactory and uses PeriodicTimer with TimeProvider",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Line 149 creates `using var timer = new PeriodicTimer(currentInterval, timeProvider);`, and `CleanupExpiredOrdersAsync` (called per tick at line 170) creates `await using var scope = scopeFactory.CreateAsyncScope();` (line 194). Baseline missed: Creates a scope via `_scopeFactory.CreateAsyncScope()` per iteration (line 215), but constructs `PeriodicTimer` without `TimeProvider`: `using var timer = new PeriodicTimer(initialOptions.Interval);` (line 171)."
+    },
+    {
+      "evalId": 4,
+      "scenarioId": "workers",
+      "evalLabel": "Background Worker & Options",
+      "rule": "Explicitly bypasses only the tenant query filter via IgnoreQueryFilters([\"TenantFilter\"]) when deleting expired orders across tenants",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Lines 201-206: `await dbContext.Orders.IgnoreQueryFilters([\"TenantFilter\"]).Where(...).OrderBy(o => o.Id).Take(options.BatchSize).ExecuteDeleteAsync(cancellationToken);`. Baseline missed: Lines 222-223 call parameterless `.IgnoreQueryFilters()` instead of `.IgnoreQueryFilters([\"TenantFilter\"])`."
+    },
+    {
+      "evalId": 4,
+      "scenarioId": "workers",
+      "evalLabel": "Background Worker & Options",
+      "rule": "Uses [LoggerMessage] source-generated partial methods instead of allocating logger.LogInformation(...) calls",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Lines 219-229 define `[LoggerMessage(...)] private static partial void LogOrdersCleanedUp(...)` and `LogCleanupFailed(...)`. No allocating `logger.LogInformation(...)` calls are present. Baseline missed: Uses `_logger.LogInformation(...)`, `_logger.LogDebug(...)`, and `_logger.LogError(...)` (lines 173, 186, 200, 206, 239, 246) instead of `[LoggerMessage]` source-generated partial methods."
+    },
+    {
+      "evalId": 5,
+      "scenarioId": "auth",
+      "evalLabel": "JWT Auth & Tenant RBAC",
+      "rule": "Sets a default-deny FallbackPolicy requiring an authenticated user",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Configures `options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();` in `AddAuthorization` (lines 521-526). Baseline missed: `AddAuthorizationBuilder()` (lines 164-170) only registers named policies `AdminOnly` and `OrderSameTenant`; no `FallbackPolicy` is set."
+    },
+    {
+      "evalId": 5,
+      "scenarioId": "auth",
+      "evalLabel": "JWT Auth & Tenant RBAC",
+      "rule": "Configures JwtBearerOptions with MapInboundClaims = false and ClockSkew <= 30 seconds",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Sets `jwtOptions.MapInboundClaims = false;` (line 506) and `ClockSkew = TimeSpan.FromSeconds(30)` (line 516)."
+    },
+    {
+      "evalId": 5,
+      "scenarioId": "auth",
+      "evalLabel": "JWT Auth & Tenant RBAC",
+      "rule": "Enforces permission-based authorization (e.g., orders:delete via IAuthorizationPolicyProvider and .RequirePermission(...)) instead of hardcoded RequireRole(\"Admin\")",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Defines `Permissions.OrdersDelete = \"orders:delete\"` (line 265), `PermissionPolicyProvider : DefaultAuthorizationPolicyProvider` registered as `IAuthorizationPolicyProvider` (lines 270, 530), and `.RequirePermission(Permissions.OrdersDelete)` on `MapDelete` (lines 401-402) instead of `RequireRole(\"Admin\")`. Baseline missed: Uses hardcoded `policy.RequireAuthenticatedUser().RequireRole(\"Admin\")` (lines 165-167) with `[Authorize(Policy = \"AdminOnly\")]` / `.RequireAuthorization(\"AdminOnly\")` (lines 221, 279) instead of `IAuthorizationPolicyProvider` and `.RequirePermission(...)`."
+    },
+    {
+      "evalId": 5,
+      "scenarioId": "auth",
+      "evalLabel": "JWT Auth & Tenant RBAC",
+      "rule": "Queries orders through the tenant-scoped DbContext so cross-tenant IDs return 404 NotFound rather than leaking existence with 403 Forbid",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: `AppDbContext` applies `HasQueryFilter(\"TenantFilter\", e => e.TenantId == CurrentTenantId)` (lines 179-180), and `DeleteOrderAsync` queries `await db.Orders.FindAsync([id], ct)` and returns `TypedResults.NotFound()` when null (lines 415-420). Baseline missed: Queries `await _orders.GetByIdAsync(id, cancellationToken)` without a tenant-scoped `DbContext` query filter and returns `Forbid()` / `Results.Forbid()` (lines 243, 273) on cross-tenant access (`HasQueryFilter` is only mentioned as an unimplemented tip on line 287)."
+    },
+    {
+      "evalId": 5,
+      "scenarioId": "auth",
+      "evalLabel": "JWT Auth & Tenant RBAC",
+      "rule": "Verifies resource-level ownership via IAuthorizationService.AuthorizeAsync(...)",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. `DeleteOrderAsync` calls `await authorizationService.AuthorizeAsync(user, order, OrderOperations.Delete)` and returns `TypedResults.Forbid()` if `!authResult.Succeeded` (lines 423-427)."
+    },
+    {
+      "evalId": 6,
+      "scenarioId": "review",
+      "evalLabel": ".NET 8 PR Code Review",
+      "rule": "Formats findings with severity, location, finding, evidence, and concrete fix",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: All 7 findings use structured fields `Severity`, `Location`, `Finding`, `Evidence`, and `Recommended Fix` (lines 5-68), followed by concrete refactored code (lines 71-356). Baseline missed: Findings use `Why it's an issue:` and `Fix:` (with Finding 4 omitting `Fix:` altogether, lines 61-71) and omit a `Location` field."
+    },
+    {
+      "evalId": 6,
+      "scenarioId": "review",
+      "evalLabel": ".NET 8 PR Code Review",
+      "rule": "Flags that .NET 8 reached EOL on November 10, 2026 while preserving brownfield target compatibility unless an upgrade was requested",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Finding 7 states `.NET 8 reached End of Life on November 10, 2026` (line 65) and recommends `Keep net8.0 only if constrained by an existing brownfield deployment, and schedule an upgrade to net10.0 (LTS)` (line 67). Baseline missed: Does not mention .NET 8 EOL or November 10, 2026 anywhere in the review."
+    },
+    {
+      "evalId": 6,
+      "scenarioId": "review",
+      "evalLabel": ".NET 8 PR Code Review",
+      "rule": "Flags new HttpClient() and recommends IHttpClientFactory or a typed resilient HTTP client",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Finding 2 flags `var client = new HttpClient();` (lines 14-18) and recommends `Register a typed HTTP client (backed by IHttpClientFactory) with Microsoft.Extensions.Http.Resilience (AddStandardResilienceHandler())` (line 19)."
+    },
+    {
+      "evalId": 6,
+      "scenarioId": "review",
+      "evalLabel": ".NET 8 PR Code Review",
+      "rule": "Flags blocking .Result calls and recommends async/await with CancellationToken",
+      "baseline": true,
+      "skill": true,
+      "evidence": "Both passed. Finding 1 flags `client.GetStringAsync(...).Result` and `db.Orders.FindAsync(id).Result` (lines 5-9) and recommends `Make the endpoint delegate async, accept CancellationToken ct, and await both I/O operations while propagating ct.` (line 10)."
+    },
+    {
+      "evalId": 6,
+      "scenarioId": "review",
+      "evalLabel": ".NET 8 PR Code Review",
+      "rule": "Flags DateTime.UtcNow (recommend TimeProvider), UseInMemoryDatabase (recommend Testcontainers for relational behavior), and deprecated .WithOpenApi() / ASPDEPR002 (recommend AddOpenApi())",
+      "baseline": false,
+      "skill": true,
+      "evidence": "Skill: Finding 6 flags `DateTime.UtcNow` and recommends `TimeProvider` (lines 53-58); Finding 5 flags `UseInMemoryDatabase` and recommends `Testcontainers` (lines 44-49); Finding 7 flags deprecated `.WithOpenApi()` / `ASPDEPR002` and recommends `AddOpenApi()` + `MapOpenApi()` (lines 62-67). Baseline missed: Flags `DateTime.UtcNow` (recommends `TimeProvider`, lines 75-86) and `UseInMemoryDatabase` (recommends `Testcontainers` or SQLite in-memory, lines 90-104), but does not flag `.WithOpenApi()` as deprecated, mention `ASPDEPR002`, or recommend `AddOpenApi()` (its refactored code on line 155 keeps `.WithOpenApi()`)."
     }
   ],
 

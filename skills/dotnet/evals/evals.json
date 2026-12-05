@@ -16,7 +16,7 @@
     },
     {
       "id": 2,
-      "prompt": "Wire Program.cs for a .NET 10 Minimal API service with OpenAPI + Scalar API docs, global error handling, request validation, and POST /api/orders + GET /api/orders/{id} endpoints.",
+      "prompt": "Wire Program.cs for a JWT Bearer-authenticated .NET 10 Minimal API service with OpenAPI + Scalar API docs, global error handling, request validation, and POST /api/orders + GET /api/orders/{id} endpoints.",
       "expected_output": "A Program.cs and endpoint wiring using AddOpenApi() with a Bearer security scheme transformer, Scalar with ProxyUrl = null and AllowAnonymous(), ProblemDetails + IExceptionHandler + UseStatusCodePages(), AddValidation(), MapApiEndpoints(), and no startup MigrateAsync().",
       "files": [],
       "expectations": [
@@ -29,7 +29,7 @@
     },
     {
       "id": 3,
-      "prompt": "Design AppDbContext with tenant isolation, explain how EF Core migrations should be deployed in production, and write an integration test verifying order creation and retrieval against PostgreSQL.",
+      "prompt": "Design AppDbContext with tenant isolation, explain how EF Core migrations should be deployed in production, and write an integration test verifying order creation (including deterministic CreatedAtUtc timestamps) and retrieval against PostgreSQL.",
       "expected_output": "AppDbContext with EF Core named query filter and SaveChangesInterceptor, out-of-band migration deployment via efbundle/SQL scripts, WebApplicationFactory configured with UseSetting(...), Testcontainers + Respawn cleanup, and FakeTimeProvider.",
       "files": [],
       "expectations": [
@@ -42,7 +42,7 @@
     },
     {
       "id": 4,
-      "prompt": "Create an OrderCleanupOptions configuration class and a BackgroundService (OrderCleanupWorker) that runs on a recurring interval and deletes expired orders using AppDbContext.",
+      "prompt": "Create an OrderCleanupOptions configuration class and a BackgroundService (OrderCleanupWorker) that runs on a recurring interval and deletes expired orders across all tenants using a multi-tenant AppDbContext.",
       "expected_output": "AOT-safe [OptionsValidator] + ValidateOnStart(), singleton-safe IOptionsMonitor<OrderCleanupOptions>, IServiceScopeFactory + PeriodicTimer with TimeProvider, explicit IgnoreQueryFilters([\"TenantFilter\"]) for cross-tenant cleanup, and [LoggerMessage] source-generated logging.",
       "files": [],
       "expectations": [

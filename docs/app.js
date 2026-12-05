@@ -537,15 +537,93 @@
     });
   }
 
-  // 9. Scorecard Table (<th scope="row"> for sticky row headers)
+  // 9. Interactive Eval Overview & Filterable Assertion Ledger
+  var evalOverviewSummary = document.getElementById("eval-overview-summary");
+  var evalMatrix = document.getElementById("eval-matrix");
+  var scorecardTotals = document.getElementById("scorecard-totals");
+  var scorecardFilters = document.getElementById("scorecard-filters");
+  var evalFilterSelect = document.getElementById("eval-filter");
+  var scorecardCount = document.getElementById("scorecard-count");
   var scorecardBody = document.getElementById("scorecard-body");
-  if (scorecardBody && data.scorecard) {
-    data.scorecard.forEach(function (row) {
+  var scorecardEmpty = document.getElementById("scorecard-empty");
+
+  var activeOutcomeFilter = "all";
+  var activeEvalFilter = "all";
+
+  function buildMetricBar(labelText, passed, total, rate, variantClass) {
+    var row = document.createElement("div");
+    row.className = "eval-metric-block";
+
+    var head = document.createElement("div");
+    head.className = "eval-metric-head";
+
+    var lbl = document.createElement("span");
+    lbl.className = "eval-metric-label";
+    lbl.textContent = labelText;
+
+    var val = document.createElement("span");
+    val.className = "eval-metric-value " + variantClass;
+    val.textContent = rate + "% (" + passed + "/" + total + ")";
+
+    head.appendChild(lbl);
+    head.appendChild(val);
+
+    var track = document.createElement("div");
+    track.className = "eval-bar-track";
+    track.setAttribute("aria-hidden", "true");
+
+    var fill = document.createElement("div");
+    fill.className = "eval-bar-fill " + variantClass;
+    fill.style.width = rate + "%";
+    track.appendChild(fill);
+
+    row.appendChild(head);
+    row.appendChild(track);
+    return row;
+  }
+
+  function syncMatrixActiveState() {
+    if (!evalMatrix) return;
+    evalMatrix.querySelectorAll(".eval-row").forEach(function (btn) {
+      var isMatch = activeEvalFilter !== "all" && btn.getAttribute("data-eval-id") === activeEvalFilter;
+      btn.classList.toggle("is-active", isMatch);
+      btn.setAttribute("aria-pressed", String(isMatch));
+    });
+  }
+
+  function renderScorecard() {
+    if (!scorecardBody || !data.scorecard) return;
+
+    var filtered = data.scorecard.filter(function (row) {
+      if (activeEvalFilter !== "all" && String(row.evalId) !== activeEvalFilter) {
+        return false;
+      }
+      if (activeOutcomeFilter === "wins") return !row.baseline && row.skill;
+      if (activeOutcomeFilter === "both") return row.baseline && row.skill;
+      if (activeOutcomeFilter === "gaps") return !row.skill;
+      return true;
+    });
+
+    scorecardBody.innerHTML = "";
+    if (scorecardEmpty) {
+      scorecardEmpty.hidden = filtered.length > 0;
+    }
+    if (scorecardCount) {
+      scorecardCount.textContent = "Showing " + filtered.length + " of " + data.scorecard.length + " assertions";
+    }
+
+    filtered.forEach(function (row) {
       var tr = document.createElement("tr");
 
       var thRule = document.createElement("th");
       thRule.setAttribute("scope", "row");
-      thRule.textContent = row.rule;
+      if (row.evalLabel) {
+        var tag = document.createElement("span");
+        tag.className = "rule-eval-tag";
+        tag.textContent = "Eval " + row.evalId + ": " + row.evalLabel;
+        thRule.appendChild(tag);
+      }
+      thRule.appendChild(document.createTextNode(row.rule));
 
       var tdBase = document.createElement("td");
       tdBase.className = "status-cell " + (row.baseline ? "status-pass" : "status-fail");
@@ -565,6 +643,146 @@
       scorecardBody.appendChild(tr);
     });
   }
+
+  if (data.evalBenchmark && data.evalBenchmark.meta) {
+    var m = data.evalBenchmark.meta;
+    if (scorecardTotals) {
+      scorecardTotals.textContent =
+        "Baseline: " + m.baselinePassed + " / " + m.totalExpectations + " (" + m.baselineRate + "%) vs. With dotnet Skill: " +
+        m.skillPassed + " / " + m.totalExpectations + " (" + m.skillRate + "%)";
+    }
+
+    if (evalOverviewSummary) {
+      var liftWrap = document.createElement("div");
+      liftWrap.className = "eval-lift-head";
+
+      var liftNum = document.createElement("span");
+      liftNum.className = "eval-lift-value";
+      liftNum.textContent = "+" + m.deltaRate + " pp";
+
+      var liftNote = document.createElement("span");
+      liftNote.className = "eval-lift-note";
+      liftNote.textContent = "pass-rate lift (+" + m.deltaPassed + " of " + m.totalExpectations + " assertions)";
+
+      liftWrap.appendChild(liftNum);
+      liftWrap.appendChild(liftNote);
+
+      evalOverviewSummary.appendChild(liftWrap);
+      evalOverviewSummary.appendChild(
+        buildMetricBar("With dotnet Skill", m.skillPassed, m.totalExpectations, m.skillRate, "is-skill")
+      );
+      evalOverviewSummary.appendChild(
+        buildMetricBar("Without Skill (Baseline)", m.baselinePassed, m.totalExpectations, m.baselineRate, "is-baseline")
+      );
+    }
+
+    if (evalMatrix && data.evalBenchmark.evals) {
+      data.evalBenchmark.evals.forEach(function (ev) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "eval-row";
+        btn.setAttribute("data-eval-id", String(ev.id));
+        btn.setAttribute("aria-pressed", "false");
+
+        var title = document.createElement("span");
+        title.className = "eval-row-label";
+        title.textContent = "Eval " + ev.id + ": " + ev.label;
+
+        var bars = document.createElement("span");
+        bars.className = "eval-row-bars";
+        bars.setAttribute("aria-hidden", "true");
+
+        var basePct = Math.round((ev.baseline / ev.total) * 100);
+        var skillPct = Math.round((ev.skill / ev.total) * 100);
+
+        var trackBase = document.createElement("span");
+        trackBase.className = "eval-mini-track";
+        var fillBase = document.createElement("span");
+        fillBase.className = "eval-mini-fill is-baseline";
+        fillBase.style.width = basePct + "%";
+        trackBase.appendChild(fillBase);
+
+        var trackSkill = document.createElement("span");
+        trackSkill.className = "eval-mini-track";
+        var fillSkill = document.createElement("span");
+        fillSkill.className = "eval-mini-fill is-skill";
+        fillSkill.style.width = skillPct + "%";
+        trackSkill.appendChild(fillSkill);
+
+        bars.appendChild(trackSkill);
+        bars.appendChild(trackBase);
+
+        var score = document.createElement("span");
+        score.className = "eval-row-score";
+        score.textContent = ev.baseline + "/" + ev.total + " → " + ev.skill + "/" + ev.total;
+
+        btn.appendChild(title);
+        btn.appendChild(bars);
+        btn.appendChild(score);
+
+        btn.addEventListener("click", function () {
+          var idStr = String(ev.id);
+          var isSame = activeEvalFilter === idStr;
+          activeEvalFilter = isSame ? "all" : idStr;
+          if (evalFilterSelect) {
+            evalFilterSelect.value = activeEvalFilter;
+          }
+          syncMatrixActiveState();
+          renderScorecard();
+
+          if (!isSame && ev.scenarioId) {
+            var tab = document.getElementById("scenario-tab-" + ev.scenarioId);
+            if (tab && scenarioTabGroup) {
+              scenarioTabGroup.selectTab(tab, true);
+            }
+          }
+        });
+
+        evalMatrix.appendChild(btn);
+      });
+    }
+  }
+
+  if (scorecardFilters) {
+    scorecardFilters.addEventListener("click", function (e) {
+      var btn = e.target.closest('[role="tab"]');
+      if (!btn) return;
+      activeOutcomeFilter = btn.getAttribute("data-outcome") || "all";
+      scorecardFilters.querySelectorAll('[role="tab"]').forEach(function (b) {
+        var selected = b === btn;
+        b.setAttribute("aria-selected", String(selected));
+        if (selected) b.setAttribute("focusgroupstart", "");
+        else b.removeAttribute("focusgroupstart");
+      });
+      renderScorecard();
+    });
+
+    scorecardFilters.addEventListener("keydown", function (e) {
+      var tabs = Array.prototype.slice.call(scorecardFilters.querySelectorAll('[role="tab"]'));
+      var idx = tabs.indexOf(document.activeElement);
+      if (idx === -1) return;
+      var nextIdx = null;
+      if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = tabs.length - 1;
+      if (nextIdx !== null) {
+        e.preventDefault();
+        tabs[nextIdx].focus();
+        tabs[nextIdx].click();
+      }
+    });
+  }
+
+  if (evalFilterSelect) {
+    evalFilterSelect.addEventListener("change", function () {
+      activeEvalFilter = evalFilterSelect.value || "all";
+      syncMatrixActiveState();
+      renderScorecard();
+    });
+  }
+
+  renderScorecard();
 
   // 10. Catalog Filter & Search (<th scope="row">)
   var catalogFilters = document.getElementById("catalog-filters");

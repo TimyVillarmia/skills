@@ -150,12 +150,29 @@ Enforce validation and authorization server-side; treat client-side validation a
 - **XML doc comments (.NET 10):** Enable `<GenerateDocumentationFile>true</GenerateDocumentationFile>` and add `<summary>` XML comments to API DTOs so descriptions flow into `/openapi/v1.json` automatically without noisy `.WithDescription(...)` chains.
 - **Untyped `IResult` endpoints and OpenAPI schemas:** When an endpoint returns `IResult` (instead of `Results<...>` / `TypedResults`), `Microsoft.AspNetCore.OpenApi` cannot infer response schemas and emits empty/`void` responses in `/openapi/v1.json`. Always attach explicit `.Produces<T>(statusCode)`, `.Produces(statusCode, contentType: "text/csv")`, or `.ProducesProblem(statusCode)` metadata so generated clients (Orval, Kiota, NSwag) receive accurate types.
 - **`.http` smoke tests (optional):** When adding endpoints, pair them with a `.http` file matching the `launchSettings.json` port (covering happy and error paths).
-- **Scalar (`Scalar.AspNetCore`):** Prefer Scalar over legacy Swashbuckle in Development:
+- **Scalar (`Scalar.AspNetCore`):** Prefer Scalar over legacy Swashbuckle in Development. When a default-deny `FallbackPolicy` is active, chain `.AllowAnonymous()` on both `MapOpenApi()` and `MapScalarApiReference(...)` so docs load in Development without a token:
   ```csharp
+  builder.Services.AddOpenApi(options =>
+  {
+      options.AddDocumentTransformer((document, _, _) =>
+      {
+          document.Components ??= new();
+          document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+          document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+          {
+              Type = SecuritySchemeType.Http,
+              Scheme = "bearer",
+              BearerFormat = "JWT"
+          };
+          return Task.CompletedTask;
+      });
+  });
+
   if (app.Environment.IsDevelopment())
   {
-      app.MapOpenApi();
-      app.MapScalarApiReference(options => options.ProxyUrl = null); // Accessible at /scalar/v1
+      app.MapOpenApi().AllowAnonymous();
+      app.MapScalarApiReference(options => options.ProxyUrl = null) // Accessible at /scalar/v1
+          .AllowAnonymous();
   }
   ```
   - **Disable external proxy:** Scalar's "Try It" client routes requests through `proxy.scalar.com` by default; set `options.ProxyUrl = null` so local URLs and `Authorization` headers never leave the machine.

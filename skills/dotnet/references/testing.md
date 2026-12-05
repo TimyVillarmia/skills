@@ -344,6 +344,13 @@ public void Trial_After15Days_IsExpired()
 
     Assert.IsTrue(service.IsExpired(start));
 }
+
+// In WebApplicationFactory integration tests:
+builder.ConfigureTestServices(services =>
+{
+    services.RemoveAll<TimeProvider>();
+    services.AddSingleton<TimeProvider>(fakeTime);
+});
 ```
 
 ---

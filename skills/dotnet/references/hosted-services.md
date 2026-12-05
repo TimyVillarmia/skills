@@ -61,3 +61,4 @@ builder.Services.Configure<HostOptions>(options =>
 - Check `stoppingToken.IsCancellationRequested` before starting a new batch.
 - Pass `stoppingToken` to all async I/O (`ReadAsync`, `SaveChangesAsync`, HTTP calls).
 - Handle `OperationCanceledException` as expected shutdown when `stoppingToken.IsCancellationRequested` is true rather than logging normal cancellation as an unhandled error.
+- **Cross-tenant workers:** When a background worker queries a multi-tenant `DbContext` across all tenants, selectively bypass only the tenant filter with `.IgnoreQueryFilters(["TenantFilter"])` (EF Core 10) so `"SoftDeleteFilter"` and other filters remain active.

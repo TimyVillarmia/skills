@@ -220,7 +220,7 @@ Enforce matching tenants on tenant-owned relationships so database cascades or t
 
 ### Auditing `IgnoreQueryFilters()`
 ❌ **Never use `.IgnoreQueryFilters()` in normal HTTP endpoints.**
-Only platform-level administrative tasks (system-wide metrics, tenant deprovisioning) may bypass filters. Every usage of `IgnoreQueryFilters()` must be explicitly audited and commented.
+Only platform-level administrative tasks and cross-tenant background workers (system-wide metrics, expired-record cleanup, tenant deprovisioning) may bypass tenant filters. On EF Core 10+, use selective bypass `.IgnoreQueryFilters(["TenantFilter"])` rather than blanket `.IgnoreQueryFilters()` so `"SoftDeleteFilter"` remains active. Every usage must be explicitly audited and commented.
 
 ---
 

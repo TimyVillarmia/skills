@@ -75,7 +75,7 @@
 
           <ul id="site-menu" class="site-menu" popover="auto">
             <li><a href="#why">Why Install</a></li>
-            <li><a href="#benchmark">Comparison</a></li>
+            <li><a href="#benchmark">Evals</a></li>
             <li><a href="#architecture">How It Works</a></li>
             <li><a href="#catalog">Catalog</a></li>
             <li><a href="https://github.com/TimyVillarmia/skills" target="_blank" rel="noopener noreferrer">GitHub</a></li>
@@ -154,7 +154,7 @@ npx skills add TimyVillarmia/skills/skills/dotnet-scaffold</code></pre>
         </div>
 
         <div class="hero-action">
-          <a class="primary-cta" href="#benchmark">See the 3/12 → 12/12 benchmark</a>
+          <a class="primary-cta" href="#benchmark">Inspect the eval results</a>
         </div>
       </div>
     </section>
@@ -234,10 +234,15 @@ npx skills add TimyVillarmia/skills/skills/dotnet-scaffold</code></pre>
 
     <section class="section" id="benchmark">
       <div class="container">
-        <h2 class="section-title">Without Skill vs. With Skill</h2>
+        <h2 class="section-title">Measured across 6 .NET 10 tasks</h2>
         <p class="section-lead">
-          Same model, same .NET 10 Orders slice prompt: default knowledge vs. <code>skills/dotnet/SKILL.md</code>.
+          Same model, same 6 prompts, 30 graded assertions: unassisted baseline vs. <code>skills/dotnet/SKILL.md</code>.
         </p>
+
+        <div class="eval-overview" id="eval-overview">
+          <div class="eval-overview-summary" id="eval-overview-summary"></div>
+          <div class="eval-matrix" id="eval-matrix" role="group" aria-label="Per-eval pass rates (select an eval to inspect its diff and assertions)"></div>
+        </div>
 
         <div class="scenario-controls">
           <div class="tablist scenario-tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Benchmark scenarios" id="scenario-tabs"></div>
@@ -247,12 +252,33 @@ npx skills add TimyVillarmia/skills/skills/dotnet-scaffold</code></pre>
 
         <div class="scorecard-wrap">
           <div class="scorecard-header">
-            <h3 class="scorecard-title" id="scorecard-caption">Guardrail scorecard</h3>
-            <p class="scorecard-totals">Baseline: 3 / 12 vs. With dotnet Skill: 12 / 12</p>
+            <h3 class="scorecard-title" id="scorecard-caption">Assertion ledger</h3>
+            <p class="scorecard-totals" id="scorecard-totals">Baseline: 13 / 30 (43.3%) vs. With dotnet Skill: 30 / 30 (100%)</p>
+          </div>
+          <div class="scorecard-toolbar">
+            <div class="tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Filter assertions by outcome" id="scorecard-filters">
+              <button type="button" role="tab" aria-selected="true" focusgroupstart data-outcome="all">All (30)</button>
+              <button type="button" role="tab" aria-selected="false" data-outcome="wins">Skill wins (17)</button>
+              <button type="button" role="tab" aria-selected="false" data-outcome="both">Both pass (13)</button>
+              <button type="button" role="tab" aria-selected="false" data-outcome="gaps">Open gaps (0)</button>
+            </div>
+            <div class="scorecard-select-wrap">
+              <label class="sr-only" for="eval-filter">Filter assertions by eval</label>
+              <select id="eval-filter" class="eval-select">
+                <option value="all">All 6 evals</option>
+                <option value="1">Eval 1: Packages &amp; Vertical Slice</option>
+                <option value="2">Eval 2: Minimal API &amp; OpenAPI</option>
+                <option value="3">Eval 3: EF Core &amp; Integration Testing</option>
+                <option value="4">Eval 4: Background Worker &amp; Options</option>
+                <option value="5">Eval 5: JWT Auth &amp; Tenant RBAC</option>
+                <option value="6">Eval 6: .NET 8 PR Code Review</option>
+              </select>
+              <span class="scorecard-count" id="scorecard-count" aria-live="polite">Showing 30 of 30 assertions</span>
+            </div>
           </div>
           <div tabindex="0" role="region" aria-labelledby="scorecard-caption" class="table-wrapper">
             <table class="data-table scorecard-table">
-              <caption class="sr-only">Guardrail scorecard comparing Baseline and With dotnet Skill</caption>
+              <caption class="sr-only">Assertion ledger comparing Baseline and With dotnet Skill across 30 expectations</caption>
               <thead>
                 <tr>
                   <th scope="col">Engineering guardrail</th>
@@ -263,7 +289,11 @@ npx skills add TimyVillarmia/skills/skills/dotnet-scaffold</code></pre>
               </thead>
               <tbody id="scorecard-body"></tbody>
             </table>
+            <p class="empty-state" id="scorecard-empty" hidden>No assertions match the selected filters.</p>
           </div>
+          <p class="scorecard-methodology">
+            Measured on 2026-12-05 using <code>skill-creator</code> single-trial blind grading across 6 prompts (30 assertions): same model with <code>skills/dotnet/SKILL.md</code> + references vs. unassisted baseline. Inspect <a href="https://github.com/TimyVillarmia/skills/blob/main/skills/dotnet/evals/evals.json" target="_blank" rel="noopener noreferrer">evals.json</a> and <a href="https://github.com/TimyVillarmia/skills/blob/main/skills/dotnet/evals/benchmark.json" target="_blank" rel="noopener noreferrer">benchmark.json</a>.
+          </p>
         </div>
       </div>
     </section>
@@ -293,7 +323,7 @@ npx skills add TimyVillarmia/skills/skills/dotnet-scaffold</code></pre>
 
             <rect x="255" y="55" width="270" height="150" rx="8" class="svg-box svg-box-accent"></rect>
             <text x="390" y="92" text-anchor="middle" class="svg-title">SKILL.md Control Plane</text>
-            <text x="390" y="118" text-anchor="middle" class="svg-sub">dotnet: 121 lines (~2,856 tokens)</text>
+            <text x="390" y="118" text-anchor="middle" class="svg-sub">dotnet: 125 lines (~3,100 tokens)</text>
             <text x="390" y="140" text-anchor="middle" class="svg-sub">fastendpoints: 174 lines</text>
             <text x="390" y="162" text-anchor="middle" class="svg-sub">dotnet-scaffold: 168 lines</text>
             <text x="390" y="186" text-anchor="middle" class="svg-sub">Guardrails + NuGet license check</text>
@@ -320,7 +350,7 @@ npx skills add TimyVillarmia/skills/skills/dotnet-scaffold</code></pre>
           <div class="arch-item">
             <h3>Small control plane</h3>
             <p>
-              <code>SKILL.md</code> (121 lines) routes each task to only the references it needs.
+              <code>SKILL.md</code> (125 lines) routes each task to only the references it needs.
             </p>
           </div>
           <div class="arch-item">

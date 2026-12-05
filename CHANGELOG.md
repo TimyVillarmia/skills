@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.5] - 2026-12-05
+
+### Added
+- `dotnet` (`skills/dotnet/evals/benchmark.json`): Added 6-eval / 30-assertion benchmark results (`13/30` baseline vs. `30/30` with skill, `+56.7 pp`).
+- `docs/` (`index.html`, `app.js`, `data.js`, `styles.css`): Redesigned the `#benchmark` Evals section with an interactive eval overview, clickable per-eval bar matrix synced to all 6 side-by-side code diffs (including `.NET 8 PR Code Review`), and a filterable 30-assertion ledger.
+
+### Changed
+- `dotnet` (`evals/evals.json`, `references/api.md`, `references/hosted-services.md`, `references/multi-tenancy.md`, `references/testing.md`): Updated eval expectations and reference guardrails.
+- `docs/`: Fixed CSS token mismatches, updated `SKILL.md` line/token counts (`125 lines`, `~3,100 tokens`), and refined hero/nav UX copy.
+
 ## [1.4.4] - 2026-11-26
 
 ### Fixed
