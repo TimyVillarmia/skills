@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.7] - 2026-12-08
+
+### Changed
+- `dotnet` (`SKILL.md`): Tightened validation reporting to require exact commands/counts and explicit **Unverified Checks**, and added a `.NET` structural enforcement ladder (C# types -> Roslyn analyzers/`.editorconfig` -> architecture/contract tests -> regression tests -> docs last).
+- `dotnet` (`references/review.md`): Clarified that `review.md` supplies the `.NET` **Standards** checklist when paired with a horizontal workflow review skill.
+- `dotnet-scaffold` (`SKILL.md`): Added optional per-module `README.md` (`src/Modules/<Module>/README.md`) recommendation for Modular Monolith scaffolds.
+
 ## [1.4.6] - 2026-12-06
 
 ### Added

@@ -86,7 +86,7 @@ When starting from `aspire new`, preserve the Aspire-generated topology (`AppHos
 4. Wire Auth + permission-based RBAC (`dotnet` skill's `security.md` & `authorization.md`) and scaffold feature slices via Step 5.
 5. Verify with `dotnet build` and `dotnet test` in Debug and Release.
 
-After scaffolding (either path), consider adding a thin (~30-line) repo-local `AGENTS.md` / `CLAUDE.md` recording the chosen stack (auth, database, architecture, and build/test commands) so project-specific conventions travel with the repository.
+After scaffolding (either path), consider adding a thin (~30-line) repo-local `AGENTS.md` / `CLAUDE.md` recording the chosen stack (auth, database, architecture, and build/test commands) so project-specific conventions travel with the repository; for Modular Monolith solutions, consider also adding a short per-module `README.md` (`src/Modules/<Module>/README.md`) documenting module boundaries and public contracts.
 
 Reusable asset definitions reside in `assets/`:
 - `Directory.Build.props`: Enforces central compiler warnings and active LTS (`net10.0`).

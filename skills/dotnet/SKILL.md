@@ -118,8 +118,11 @@ Run proportional standalone checks after edits:
 2. `dotnet build <project-or-sln> -c Debug`
 3. `dotnet test -c Debug` (and `-c Release` when relevant; see `references/testing.md` for MTP/VSTest focused syntax)
 
-Report using this contract (never claim unexecuted checks passed):
+Report using this contract (cite exact commands and outcomes; never claim unexecuted checks passed):
 - **Build:** `Pass` / `Fail` / `Skipped`, configuration, warnings, errors.
-- **Tests:** Executed, passed, failed, framework/runner.
-- **Unverified Checks:** Skipped checks (e.g., Docker/Testcontainers unavailable) and reason.
+- **Tests:** Exact command, executed/passed/failed counts, framework/runner.
+- **Unverified Checks:** Any skipped checks (e.g., Docker/Testcontainers unavailable, `-c Release`, AOT publish, migrations) and reason.
 - **Diff Review:** Summary of changes and confirmation of no unintended edits.
+
+When fixing a recurring bug or footgun, enforce the fix at the strongest/cheapest layer that prevents recurrence:
+**C# types/API shape** (`required`, non-nullable, `sealed`, strong IDs, `internal` constructors) -> **compiler/Roslyn analyzers & `.editorconfig`** (`TreatWarningsAsErrors`, `BannedApiAnalyzers`) -> **architecture/contract tests** (`NetArchTest.Rules`, OpenAPI snapshot, Testcontainers) -> **focused regression test** -> **docs/`AGENTS.md` last**.

@@ -1,6 +1,6 @@
 # Code Review
 
-Use this reference when reviewing a diff, pull request, implementation, or completed change. Review as a senior engineer: identify concrete risks and regressions, not stylistic disagreements.
+Use this reference when reviewing a diff, pull request, implementation, or completed change. Review as a senior engineer: identify concrete risks and regressions, not stylistic disagreements. When paired with a horizontal workflow review skill (such as a dual-axis Spec + Standards review), this reference supplies the `.NET` **Standards** checklist without overriding the outer review format.
 
 ## Review workflow
 
