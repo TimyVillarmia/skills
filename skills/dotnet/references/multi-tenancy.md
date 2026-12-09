@@ -222,6 +222,14 @@ Enforce matching tenants on tenant-owned relationships so database cascades or t
 ❌ **Never use `.IgnoreQueryFilters()` in normal HTTP endpoints.**
 Only platform-level administrative tasks and cross-tenant background workers (system-wide metrics, expired-record cleanup, tenant deprovisioning) may bypass tenant filters. On EF Core 10+, use selective bypass `.IgnoreQueryFilters(["TenantFilter"])` rather than blanket `.IgnoreQueryFilters()` so `"SoftDeleteFilter"` remains active. Every usage must be explicitly audited and commented.
 
+### Defense-in-Depth: PostgreSQL Row-Level Security (RLS)
+EF Core Global Query Filters are application-layer only—bypassed by raw SQL, Dapper, `IgnoreQueryFilters()`, or BI/reporting queries. For high-compliance multi-tenant systems on PostgreSQL, enforce isolation in the database engine too:
+
+1. **Transaction-scoped setting (PgBouncer safe):** Never use session-scoped `SET app.current_tenant_id = ...` under PgBouncer transaction pooling (connections multiplex across requests). Always set `SET LOCAL app.current_tenant_id = '...'` (or `SELECT set_config('app.current_tenant_id', $1, true)`) inside an explicit transaction.
+2. **Non-owner `NOBYPASSRLS` role + `FORCE ROW LEVEL SECURITY`:** Superusers, `BYPASSRLS` roles, and **table owners** bypass RLS by default. Connect the app with a dedicated non-owner `NOBYPASSRLS` role and run both `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` on every tenant table.
+3. **Fail-closed policy:** Pass `missing_ok = true` in both `USING` and `WITH CHECK` (`current_setting('app.current_tenant_id', true)::uuid`) so an unset tenant context returns `NULL` (0 rows) instead of leaking or throwing.
+4. **Indexing & query plans:** Lead composite indexes with `tenant_id` (e.g., `(tenant_id, id)`) and inspect plans under `SET ROLE app_user` (superuser `EXPLAIN ANALYZE` bypasses RLS and hides the true plan).
+
 ---
 
 ## 3. Database-per-Tenant Model (Dedicated Database Isolation)
@@ -318,5 +326,6 @@ public sealed class GenerateReportConsumer(
 - [ ] Do all tenant-scoped database entities implement `ITenantEntity` with automatic EF Core Global Query Filters?
 - [ ] Does a `SaveChangesInterceptor` prevent tenant ID spoofing and modification?
 - [ ] Is every usage of `.IgnoreQueryFilters()` restricted to system administrative tools?
+- [ ] If PostgreSQL RLS is enabled, does the app use `SET LOCAL` + a non-owner `NOBYPASSRLS` role + `FORCE ROW LEVEL SECURITY`?
 - [ ] Are all in-memory and distributed cache keys namespaced with `tenant:{tenantId}:`?
 - [ ] Do asynchronous queue messages carry `TenantId` and restore `ITenantContext` in consumer scopes?

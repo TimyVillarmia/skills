@@ -63,7 +63,7 @@ Reject hand-rolled security primitives when established implementations are avai
 
 ## EF Core review
 
-Check query shape/projection, tracking, N+1, cartesian explosion, unbounded results, pagination ordering, indexes, transaction scope, concurrency, migration safety, client-side materialization, and round-trip count.
+Check query shape/projection, tracking, N+1, cartesian explosion, unbounded results, pagination ordering, indexes (including missing child FK indexes and unconfigured SQL Server `nvarchar(max)` / missing `HasMaxLength`), transaction scope (no external HTTP/broker I/O inside open DB transactions), concurrency (`xmin` vs. `ExecuteUpdateAsync`), migration safety (never `--idempotent` with PostgreSQL `CREATE INDEX CONCURRENTLY`), `FromSqlRaw($"...")` interpolation, client-side materialization, and round-trip count.
 
 ## Architecture review
 
@@ -98,6 +98,16 @@ When auditing or upgrading NuGet dependencies, run `dotnet package list --outdat
 | `WebHostBuilder` / `IWebHost` / `WebHost` | Legacy startup wiring | Migrate to `WebApplication.CreateBuilder()` or `Host.CreateApplicationBuilder()` |
 | `IActionContextAccessor` / `ActionContextAccessor` | Controller/helper DI | Replace with `HttpContext`, `LinkGenerator`, or endpoint routing |
 | `IncludeOpenAPIAnalyzers` / `Microsoft.Extensions.ApiDescription.Client` | `.csproj` / build tooling | Remove deprecated MVC OpenAPI analyzers and client generator package |
+
+### EF Core 10 Upgrade & Breaking Changes
+
+| Breaking Change / Behavior | Flag When Seen | .NET 10 / EF Core 10 Action |
+|---|---|---|
+| `ExecuteUpdate` delegate signature | Helpers building `Expression<Func<SetPropertyCalls<T>, ...>>` | Rewrite to `Action<UpdateSettersBuilder<T>>` with regular C# `if`/loops |
+| Parameterized collections default | Large `.Contains(ids)` on SQL Server near 2,100 params | EF 10 defaults to `MultipleParameters` + padding (instead of `OPENJSON`); use `EF.Parameter(ids)` for large dynamic lists |
+| SQL Server native `json` column type | `UseAzureSql()` or compat level >= 170 with JSON columns | Maps to `json` instead of `nvarchar(max)`; verify migration diffs and schema compatibility |
+| Simplified SQL parameter names & redacted `EF.Constant` | Snapshot tests/interceptors parsing `@__param_0` or `IRelationalCommandDiagnosticsLogger` | Update expectations to `@param` and new `logCommandText` signature |
+| Complex type column naming | Nested or sibling `[ComplexType]` properties | Nested columns use full path (`A_B_C`); sibling duplicates get numeric suffixes—pin with `HasColumnName()` if preserving existing schema |
 
 ## Testing review
 

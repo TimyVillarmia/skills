@@ -135,6 +135,9 @@ To prevent lost updates when multiple users edit the same entity concurrently, c
 
   Npgsql maps the `uint` property marked `[Timestamp]` to `xmin`. The fluent alternative is `.Property(o => o.Version).IsRowVersion()`; use one mapping style supported by the installed provider.
 
+  > [!NOTE]
+  > **`xmin` caveats:** `xmin` changes on *any* tuple write (triggers, background jobs -> false-positive conflicts), is cluster-local and non-monotonic across `pg_dump`/`pg_restore`, and is **not** automatically checked or incremented by `ExecuteUpdateAsync`. For `ExecuteUpdateAsync` optimistic concurrency or disconnected HTTP ETags, use an explicit `int`/`long` `Version` column (and set `entry.Property(e => e.Version).OriginalValue = clientToken` before `SaveChangesAsync`, otherwise EF checks the freshly loaded DB value).
+
 ### Handling `DbUpdateConcurrencyException`
 ```csharp
 try
@@ -158,7 +161,20 @@ catch (DbUpdateConcurrencyException ex)
 
 ---
 
-## 4. Distributed Concurrency: PostgreSQL Advisory Locks
+## 4. Database Transactions, Isolation Levels & Upsert Safety
+
+- **Never make external HTTP/gRPC/broker calls inside an open DB transaction:** Holding a transaction open across network I/O amplifies deadlocks (`40P01` / `1205`), exhausts connection pools, and stalls PostgreSQL's `xmin` horizon so `VACUUM` cannot reclaim dead tuples. Call external APIs before opening the transaction or use the Transactional Outbox (`references/messaging.md`). On PostgreSQL, enforce `idle_in_transaction_session_timeout` and PostgreSQL 17+ `transaction_timeout` (`SQLSTATE 25P04`) as server-side circuit breakers.
+- **Deterministic lock ordering:** When updating or locking multiple rows (`SELECT ... FOR UPDATE`), sort entity/row IDs deterministically (e.g., ascending PK) before issuing writes to prevent circular deadlocks.
+- **Isolation levels:**
+  - **SQL Server:** Default `READ COMMITTED` uses blocking shared locks (readers block writers). Enable **`READ_COMMITTED_SNAPSHOT ON` (RCSI)** by default on new OLTP databases instead of reaching for `WITH (NOLOCK)` (dirty/skipped/duplicate reads); when retrofitting legacy DBs, validate `tempdb` sizing and test code that relied on shared read locks.
+  - **PostgreSQL:** `READ COMMITTED` still allows multi-statement lost updates and write skew. Any transaction using `RepeatableRead` or `Serializable` **must** run inside an application retry loop with backoff + jitter on **`SQLSTATE 40001`** (`serialization_failure`).
+- **Upsert concurrency traps:**
+  - **PostgreSQL:** Prefer `INSERT ... ON CONFLICT DO NOTHING / DO UPDATE` over `MERGE` for high-concurrency upserts (`ON CONFLICT` handles unique-key races atomically).
+  - **SQL Server:** `MERGE` is **not** atomic against concurrent inserts without `WITH (HOLDLOCK)`; either include `WITH (HOLDLOCK)` or use an explicit `UPDATE WITH (ROWLOCK, UPDLOCK, HOLDLOCK)` followed by `IF @@ROWCOUNT = 0 INSERT` inside a transaction.
+
+---
+
+## 5. Distributed Concurrency: PostgreSQL Advisory Locks
 
 When synchronizing across multiple application instances (without introducing an external distributed lock service), use PostgreSQL transaction-scoped advisory locks:
 
@@ -187,10 +203,12 @@ public sealed class DistributedTaskCoordinator(AppDbContext db)
 
 ---
 
-## 5. Concurrency Review Checklist
+## 6. Concurrency Review Checklist
 
 - [ ] Every `SemaphoreSlim.WaitAsync()` is immediately followed by a `try ... finally { semaphore.Release(); }`.
 - [ ] No `Parallel.ForEach` takes an `async` lambda; `Parallel.ForEachAsync` is used with explicit `MaxDegreeOfParallelism`.
 - [ ] `DbContext` is not accessed concurrently by multiple unawaited tasks.
-- [ ] Database entities with concurrent write risk have concurrency tokens (`[Timestamp]` or `IsRowVersion()`).
+- [ ] Database entities with concurrent write risk have concurrency tokens (`[Timestamp]`/`IsRowVersion()` or explicit `Version` when using `ExecuteUpdateAsync`/ETags).
+- [ ] Open DB transactions never perform external HTTP/broker I/O, and multi-row writes/locks acquire IDs in deterministic order.
+- [ ] SQL Server OLTP DBs use `READ_COMMITTED_SNAPSHOT ON` (never `NOLOCK`), and PostgreSQL `RepeatableRead`/`Serializable` transactions retry on `SQLSTATE 40001`.
 - [ ] Distributed critical sections use transactional advisory locks or database unique constraints.

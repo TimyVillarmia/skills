@@ -100,6 +100,11 @@ public async Task HandleAsync(CreateOrderRequest req, AppDbContext db, TimeProvi
 #### 2. Background Sweeper (`BackgroundService` + `PeriodicTimer`)
 Resolve `AppDbContext` inside a fresh `IServiceScope` per tick. Claim each candidate with an atomic conditional update and a short lease so concurrent service instances do not process the same row. Set the lease longer than expected batch work or renew it for long-running publishes. In production, also track attempt counts with backoff and move poison messages to a dead-letter state after max attempts. A crash after broker publication but before the processed update can still cause a retry; consumers must remain idempotent.
 
+- **Multi-worker contention & partial index:** The 2-step `SELECT` + `ExecuteUpdateAsync` claim below works for single-replica or low-throughput outboxes, but causes thundering-herd races when multiple workers poll simultaneously. For multi-worker outboxes, pair a partial index (`WHERE "ProcessedOnUtc" IS NULL`) with a single-statement atomic claim that releases the DB lock immediately after claiming the lease (never hold row locks across broker I/O):
+  - **PostgreSQL:** `WITH cte AS (SELECT "Id" FROM "OutboxMessages" WHERE "ProcessedOnUtc" IS NULL AND ("ClaimExpiresAtUtc" IS NULL OR "ClaimExpiresAtUtc" <= @now) ORDER BY "OccurredOnUtc" LIMIT 50 FOR UPDATE SKIP LOCKED) UPDATE "OutboxMessages" o SET "ClaimId" = @claimId, "ClaimExpiresAtUtc" = @expires FROM cte WHERE o."Id" = cte."Id" RETURNING o.*;`
+  - **SQL Server:** `WITH Batch AS (SELECT TOP (50) * FROM dbo.OutboxMessages WITH (ROWLOCK, UPDLOCK, READPAST) WHERE ProcessedOnUtc IS NULL AND (ClaimExpiresAtUtc IS NULL OR ClaimExpiresAtUtc <= @now) ORDER BY OccurredOnUtc ASC) UPDATE Batch SET ClaimId = @claimId, ClaimExpiresAtUtc = @expires OUTPUT INSERTED.*;`
+- **Ordering caveat:** `SKIP LOCKED` / `READPAST` breaks strict global ordering across concurrent workers (Worker B can finish rows 51–100 before Worker A finishes 1–50). If strict causal order is required, use a single consumer per partition key or stream from WAL/CDC.
+
 ```csharp
 public sealed class OutboxProcessor(
     IServiceScopeFactory scopeFactory,

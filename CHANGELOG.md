@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.4.8] - 2026-12-09
+
+### Fixed
+- `dotnet` (`references/database-migrations.md`): Flagged `dotnet ef migrations script --idempotent` incompatibility with PostgreSQL `CREATE INDEX CONCURRENTLY` (`SQLSTATE 25001`), isolated `suppressTransaction: true` migrations, and documented `INVALID` index cleanup (`pg_index.indisvalid = false`).
+
+### Changed
+- `dotnet` (`references/database-migrations.md`): Added PostgreSQL `SET LOCAL lock_timeout` + `55P03` retry/`statement_timeout`, PostgreSQL 18 native `NOT NULL NOT VALID` (vs. 12–17 `CHECK NOT VALID`), `AlterColumn` rewrite warning, and EF Core 9+ `PendingModelChangesWarning` / `UseSeeding` guidance.
+- `dotnet` (`references/efcore.md`): Added indexing/sizing/constraint guardrails (ESR composite order, `IncludeProperties`, partial outbox indexes, missing FK indexes, SQL Server `HasMaxLength` / `IsUnicode(false)`, `HasCheckConstraint`, `AreNullsDistinct(false)`, PG `EXCLUDE USING gist`), `ExecuteInTransactionAsync` + `verifySucceeded`, EF Core 10 `MultipleParameters` + `EF.Parameter(ids)`, `AsSplitQuery` traps, keyset pagination `CountAsync()` ban, `ExecuteDeleteAsync` batching, `FromSqlRaw($"...")` warning, `SqlQuery<T>` vs. Dapper boundary, `DbContext` pooling caveats, and PG `EXPLAIN (ANALYZE, BUFFERS)` / generic-plan diagnostics.
+- `dotnet` (`references/concurrency.md`): Added `xmin` caveats and a new **Database Transactions, Isolation Levels & Upsert Safety** section (no external I/O in open transactions, PG 17+ `transaction_timeout`, deterministic lock ordering, SQL Server RCSI vs. `NOLOCK`, PG `40001` retries, and `ON CONFLICT` vs. `MERGE WITH (HOLDLOCK)`).
+- `dotnet` (`references/messaging.md`, `references/multi-tenancy.md`, `references/review.md`): Added `FOR UPDATE SKIP LOCKED` / `READPAST` outbox claim patterns, PostgreSQL RLS defense-in-depth (`SET LOCAL`, non-owner `NOBYPASSRLS` + `FORCE ROW LEVEL SECURITY`), expanded EF Core review checks, and an **EF Core 10 Upgrade & Breaking Changes** table.
+
 ## [1.4.7] - 2026-12-08
 
 ### Changed

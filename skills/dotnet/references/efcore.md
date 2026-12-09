@@ -11,7 +11,7 @@ Use this reference when working with Entity Framework Core, relational persisten
 
 Treat `DbContext` as a short-lived unit of work and use dependency injection with the lifetime appropriate to the application model. Never share a context instance concurrently across unrelated operations because `DbContext` is not thread-safe; concurrent access causes unhandled state exceptions or silent data corruption.
 
-- For high-throughput Web APIs, consider `AddDbContextPool<TContext>` to reduce per-request context instantiation allocations—except when `DbContext` injects scoped services (such as `ITenantContext`) via its constructor, which is incompatible with pooling.
+- For high-throughput Web APIs, consider `AddDbContextPool<TContext>` to reduce per-request context instantiation allocations—except when `DbContext` injects scoped services (such as `ITenantContext`) via its constructor, which is incompatible with pooling. Note that `OnConfiguring` runs **only once** per pooled instance, and custom fields on the derived `DbContext` or manually altered `DbConnection` state (`SET SESSION`, temp tables) are **not** reset across pool leases.
 - For background services, message consumers, or parallel tasks, inject `IDbContextFactory<TContext>` and create isolated, short-lived instances via `CreateDbContextAsync()`.
 
 ## Modeling
@@ -29,7 +29,16 @@ Model actual domain and database constraints explicitly:
 
 Prefer database-enforced constraints for invariants that must hold regardless of application path.
 
-- **Keys:** Prefer `Guid.CreateVersion7()` (.NET 9+) over `Guid.NewGuid()` (UUIDv4) for client-generated GUID primary keys on standard byte-ordered UUID stores (e.g., PostgreSQL `uuid`) to preserve sequential B-tree index locality and avoid page-split fragmentation; on SQL Server `uniqueidentifier` (which sorts bytes 10–15 first), rely on EF Core's SQL Server sequential GUID value generator (via `ValueGeneratedOnAdd()`) or a database default such as `NEWSEQUENTIALID()` instead.
+- **Keys:** Prefer `Guid.CreateVersion7()` (.NET 9+, or PostgreSQL 18 native `uuidv7()`) over `Guid.NewGuid()` (UUIDv4) for client-generated GUID primary keys on standard byte-ordered UUID stores (e.g., PostgreSQL `uuid`) to preserve sequential B-tree index locality and avoid page-split fragmentation; on SQL Server `uniqueidentifier` (which sorts bytes 10–15 first), rely on EF Core's SQL Server sequential GUID value generator (via `ValueGeneratedOnAdd()`) or a database default such as `NEWSEQUENTIALID()` instead. Note that UUIDv7 is 16 bytes vs. 8-byte `bigint` in every FK and secondary index and leaks exact creation timestamp/insert velocity if exposed in public URLs—use internal `bigint` + an opaque public ID when index width or timestamp privacy matters.
+
+### Indexing, Column Sizing & Constraints
+
+- **Composite index column order (ESR rule):** Order columns **Equality (`=`, `IN`) -> Sort (`ORDER BY`) -> Range (`>`, `<`, `BETWEEN`)** (choose `(eq, sort, range)` to avoid sorts vs. `(eq, range, sort)` to narrow range scans).
+- **Covering `INCLUDE` indexes:** Use `.HasIndex(e => e.Key).IncludeProperties(e => new { e.Col1, e.Col2 })` for Index-Only Scans without bloating B-tree branch pages (PostgreSQL requires healthy `autovacuum` visibility maps).
+- **Partial/filtered indexes:** Index small hot subsets beyond soft-delete, such as unprocessed outbox rows (`HasFilter("\"ProcessedOnUtc\" IS NULL")`).
+- **Foreign key indexes:** Neither PostgreSQL nor SQL Server auto-indexes FKs; unindexed child FKs in raw SQL or DB-first schemas cause per-row sequential scans on parent deletes and deadlock amplification.
+- **SQL Server string sizing:** Always configure `.HasMaxLength(n)` (and `.IsUnicode(false)` for `varchar`) on SQL Server. Unconfigured `string` -> `nvarchar(max)` cannot be a B-tree key, bloats sort/hash memory grants (`RESOURCE_SEMAPHORE` waits), and causes `CONVERT_IMPLICIT` scans against `varchar` columns. (PostgreSQL `text` has no such penalty.)
+- **Database constraints:** Enforce domain invariants with `ToTable(t => t.HasCheckConstraint(...))` (double-quote PascalCase identifiers on PostgreSQL), PostgreSQL `UNIQUE NULLS NOT DISTINCT` via `.AreNullsDistinct(false)`, and PostgreSQL `EXCLUDE USING gist` via raw migration SQL (`btree_gist`) for non-overlapping ranges.
 
 ### Value Objects: Complex Types vs Owned Entities vs JSON Columns
 
@@ -74,6 +83,8 @@ Design queries around the data actually needed.
 - Filter and order before materialization.
 - Avoid loading large collections into memory when the database can perform the operation.
 - In EF Core 10+, use native `.LeftJoin(...)` / `.RightJoin(...)` LINQ operators instead of `GroupJoin` + `SelectMany` + `DefaultIfEmpty` boilerplate.
+- **Lookup methods:** `FindAsync(id)` checks the local `ChangeTracker` before querying; `FirstOrDefaultAsync` emits `TOP(1)`/`LIMIT 1`; `SingleOrDefaultAsync` emits `TOP(2)`/`LIMIT 2` (unnecessary overhead on PK or unique-indexed lookups).
+- **Parameterized collections (EF Core 10+):** EF Core 10 defaults `.Contains()` collections to `ParameterTranslationMode.MultipleParameters` with parameter padding instead of `OPENJSON`. Large dynamic ID lists on SQL Server can hit the 2,100-parameter limit; override per-query with `EF.Parameter(ids)` (`OPENJSON`), `EF.MultipleParameters(ids)`, or `EF.Constant(ids)`.
 - Inspect generated SQL when behavior or performance is uncertain.
 
 Good read model:
@@ -103,15 +114,15 @@ The second form can load columns/rows that the endpoint never needs.
 
 Be deliberate about eager, explicit, and lazy loading. Lazy loading can hide database round trips and create N+1 behavior; do not enable it without understanding the trade-off.
 
-When multiple collection relationships are included, evaluate whether a single query creates cartesian explosion. Split queries can help but introduce additional round trips and can have consistency implications.
+When multiple collection relationships are included, evaluate whether a single query creates cartesian explosion. Split queries can help but introduce additional round trips and can have consistency implications: without `Snapshot` (or RCSI/MVCC) / `RepeatableRead`, concurrent writes between split statements can return inconsistent graphs or silently empty child collections. `AsSplitQuery()` is also *slower* than `AsSingleQuery()` when combining multiple reference (`1:1`/`N:1`) `Include`s (each split query repeats all reference `JOIN`s).
 
-Do not choose `AsSplitQuery()` or `AsSingleQuery()` as a universal rule; choose based on query shape, provider behavior, consistency needs, and measurement.
+Do not set `QuerySplittingBehavior.SplitQuery` globally or choose `AsSplitQuery()` / `AsSingleQuery()` as a universal rule; choose based on query shape, provider behavior, consistency needs, and measurement.
 
 ## Pagination
 
 Bound collection queries and use deterministic ordering before pagination.
 
-Offset pagination is simple and appropriate for many cases. For large datasets or frequently changing ordered data, consider keyset/cursor pagination.
+Offset pagination is simple and appropriate for many cases. For large datasets or frequently changing ordered data, use keyset/cursor pagination with a unique deterministic tie-breaker (e.g., `(CreatedAt, Id)`) and a matching `NOT NULL` composite index. Never pair keyset pagination with `CountAsync()` on large tables (it forces a full scan); fetch `pageSize + 1` rows to detect `hasNextPage`.
 
 ```csharp
 var page = await db.Assets
@@ -128,7 +139,7 @@ Never construct SQL fragments from untrusted column names, filter expressions, o
 
 ## Efficient writes
 
-For set-based changes where loading entities is unnecessary, consider `ExecuteUpdateAsync` or `ExecuteDeleteAsync`. In EF Core 10+, `ExecuteUpdateAsync` accepts regular (non-expression) lambdas for conditional property updates (`s => { if (updateName) s.SetProperty(u => u.Name, name); }`).
+For set-based changes where loading entities is unnecessary, consider `ExecuteUpdateAsync` or `ExecuteDeleteAsync`. In EF Core 10+, `ExecuteUpdateAsync` accepts regular (non-expression) lambdas for conditional property updates (`s => { if (updateName) s.SetProperty(u => u.Name, name); }`), and supports partial JSON column updates **only** on `ComplexProperty().ToJson()` (not legacy `OwnsOne().ToJson()`).
 
 ```csharp
 await db.Assets
@@ -136,7 +147,7 @@ await db.Assets
     .ExecuteDeleteAsync(cancellationToken);
 ```
 
-These operations bypass normal entity tracking and `SaveChanges` behavior. Consider concurrency, interceptors, domain events, audit behavior, and other invariants before using them.
+These operations bypass normal entity tracking and `SaveChanges` behavior. Consider concurrency, interceptors, domain events, audit behavior, and other invariants before using them. For large deletions/updates, chunk in batches of 1,000–5,000 rows to avoid SQL Server lock escalation (~5,000 locks -> table lock).
 
 Do not use bulk/set-based operations merely because they are newer or shorter.
 
@@ -146,16 +157,18 @@ EF Core's `SaveChanges` transaction behavior is often sufficient for a single sa
 
 Do not wrap every operation in an explicit transaction by habit.
 
-If the configured provider uses transient-failure retries (`EnableRetryOnFailure()`), `BeginTransactionAsync()` throws `InvalidOperationException` unless wrapped in the execution strategy:
+If the configured provider uses transient-failure retries (`EnableRetryOnFailure()`), `BeginTransactionAsync()` throws `InvalidOperationException` unless wrapped in the execution strategy. Never place external HTTP/email side effects inside `strategy.ExecuteAsync` (retries re-run the delegate); for critical writes where a transient error during `COMMIT` leaves commit status unknown, use `ExecuteInTransactionAsync` with `verifySucceeded`:
 
 ```csharp
 var strategy = db.Database.CreateExecutionStrategy();
-await strategy.ExecuteAsync(async () =>
-{
-    await using var tx = await db.Database.BeginTransactionAsync(ct);
-    // ... multiple SaveChangesAsync calls ...
-    await tx.CommitAsync(ct);
-});
+await strategy.ExecuteInTransactionAsync(
+    db,
+    operation: (context, ct) =>
+        context.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct),
+    verifySucceeded: (context, ct) =>
+        context.Orders.AsNoTracking().AnyAsync(o => o.IdempotencyKey == key, ct));
+
+db.ChangeTracker.AcceptAllChanges();
 ```
 
 ### Transactional Outbox Pattern
@@ -196,7 +209,9 @@ var rows = await db.Assets
     .ToListAsync(cancellationToken);
 ```
 
-Do not concatenate untrusted input into SQL or identifiers. If dynamic identifiers are required, use a strict allow-list rather than treating them as ordinary parameter values.
+Do not concatenate untrusted input into SQL or identifiers. Never pass an interpolated string to `FromSqlRaw($"...")` (C# evaluates it before EF Core sees it -> SQL injection; use `FromSql($"...")` or `FromSqlRaw` with `{0}` placeholders). If dynamic identifiers are required, use a strict allow-list rather than treating them as ordinary parameter values.
+
+**`SqlQuery<T>` vs. Dapper:** Default to EF Core (`AsNoTracking` projections, or `db.Database.SqlQuery<T>($"...")` for unmapped DTOs) to keep a single DI, transaction, interceptor, and OpenTelemetry pipeline. Introduce Dapper / `Dapper.AOT` only when profiling proves EF materialization/allocation is a bottleneck or when multi-result-set stored procedures (`QueryMultiple`) or dynamic column schemas require it.
 
 ## Interceptors and conversions
 
@@ -236,7 +251,7 @@ Prefer focused integration tests for mappings/constraints, important queries, tr
 
 1. Measure the actual operation.
 2. Inspect query count and generated SQL.
-3. Check indexes and execution plans when appropriate.
+3. Check indexes and execution plans when appropriate (`EXPLAIN (ANALYZE, BUFFERS)` on PostgreSQL — `BUFFERS` is on by default in PG 18 — plus `pg_stat_statements` or SQL Server Query Store). On PostgreSQL, check for the 5-execution generic-plan cliff on skewed parameters (`SET LOCAL plan_cache_mode = 'force_custom_plan'`, inspect via `EXPLAIN (GENERIC_PLAN)`).
 4. Reduce unnecessary columns and rows.
 5. Check tracking/materialization costs.
 6. Look for N+1 queries and cartesian explosion.

@@ -74,6 +74,24 @@ public partial class AddUserEmailIndex : Migration
 }
 ```
 
+- **Isolate `suppressTransaction: true`:** Put each concurrent index operation in its own dedicated migration. Because it runs non-atomically, a later statement failing in the same migration leaves the index created without an `__EFMigrationsHistory` row.
+- **Clean up `INVALID` indexes:** If `CREATE INDEX CONCURRENTLY` fails (deadlock, `statement_timeout`, unique violation), PostgreSQL leaves an `INVALID` index (`pg_index.indisvalid = false`) that the planner ignores while every `INSERT`/`UPDATE` still pays write overhead. Audit with `SELECT c.relname, i.relname FROM pg_index ind JOIN pg_class c ON c.oid = ind.indrelid JOIN pg_class i ON i.oid = ind.indexrelid WHERE NOT ind.indisvalid;` and remove with `DROP INDEX CONCURRENTLY` (never bare `DROP INDEX`).
+
+### PostgreSQL: `lock_timeout` & `statement_timeout`
+An `ALTER TABLE` waiting for `ACCESS EXCLUSIVE` behind a long `SELECT` enters PostgreSQL's FIFO lock queue and **blocks all subsequent reads and writes**, exhausting the connection pool. Because `lock_timeout` defaults to `0` (infinite):
+
+- Set `SET LOCAL lock_timeout = '2s';` (paired with `statement_timeout`) in DDL migrations and wrap deployment execution in a retry loop with backoff on **`SQLSTATE 55P03`** (`lock_not_available`).
+- Avoid in-place `AlterColumn` type changes (e.g., `int` -> `bigint`, narrowing `varchar`) on large tables—they rewrite the table under `ACCESS EXCLUSIVE`; use Expand/Contract instead.
+
+### PostgreSQL: Zero-Downtime `NOT NULL`
+- **PostgreSQL 18+:** Use native `NOT NULL NOT VALID` (first-class `pg_constraint` entry, instant metadata lock):
+  ```sql
+  ALTER TABLE "Users" ADD CONSTRAINT ck_users_email_nn NOT NULL "Email" NOT VALID;
+  -- Chunked backfill of NULL rows, then validate under SHARE UPDATE EXCLUSIVE:
+  ALTER TABLE "Users" VALIDATE CONSTRAINT ck_users_email_nn;
+  ```
+- **PostgreSQL 12–17:** Add `CHECK ("Email" IS NOT NULL) NOT VALID`, backfill in chunks, `VALIDATE CONSTRAINT`, run `ALTER TABLE "Users" ALTER COLUMN "Email" SET NOT NULL;` (metadata-only once validated), then drop the temporary `CHECK` constraint.
+
 ### PostgreSQL: Non-Blocking Foreign Keys
 Add the foreign key as `NOT VALID`, commit that migration, then validate in a separate migration invocation. PostgreSQL retains the strongest acquired lock until commit; putting both statements in one transaction blocks writers throughout validation.
 
@@ -106,6 +124,8 @@ migrationBuilder.Sql(
 
 > [!IMPORTANT]
 > **CLI-generated migrations only:** Always generate and remove migrations with `dotnet ef migrations add` / `dotnet ef migrations remove`—never hand-write `*ModelSnapshot.cs` or `*.Designer.cs`. Only edit `Up`/`Down` in a generated migration when adding `migrationBuilder.Sql(...)` or `suppressTransaction: true`.
+>
+> **EF Core 9+ `PendingModelChangesWarning`:** Throws by default if the model snapshot drifts (commonly from non-deterministic `HasData()` such as `Guid.NewGuid()` or `DateTime.UtcNow`). Move seed data to `UseSeeding` / `UseAsyncSeeding` and gate CI with `dotnet ef migrations has-pending-model-changes`.
 
 ❌ **Antipattern:** Never call `context.Database.Migrate()` or `Database.EnsureCreated()` in application startup code (`Program.cs`). Multi-pod deployments cause startup races, deadlocks, and require application containers to hold high-privilege DDL credentials.
 
@@ -117,6 +137,9 @@ Generate idempotent migration scripts during the build stage and apply them via 
 dotnet ef migrations script --idempotent --output migrate.sql --project src/MyProject
 ```
 The script uses `IF NOT EXISTS` checks against the `__EFMigrationsHistory` table and runs safely on any environment.
+
+> [!WARNING]
+> **`--idempotent` is incompatible with PostgreSQL `CREATE INDEX CONCURRENTLY`:** Npgsql wraps `--idempotent` migration bodies in `DO $EF$ ... END $EF$;` blocks (implicit transactions), which fail with `SQLSTATE 25001` even when `suppressTransaction: true` is set. Use **Migration Bundles** (`dotnet ef migrations bundle`) or isolated non-idempotent SQL / DbUp / FluentMigrator for concurrent DDL.
 
 #### 2. Migration Bundles (Containers & Kubernetes)
 Compile migrations into a standalone, self-executing binary:
@@ -197,6 +220,7 @@ while (!ct.IsCancellationRequested)
 - [ ] Does this change rename or drop a column? If yes, split into Expand and Contract releases.
 - [ ] Are new non-nullable columns added with default values or introduced as nullable first?
 - [ ] Does index creation use `CONCURRENTLY` (Postgres) or `ONLINE = ON` (SQL Server)?
-- [ ] Is `suppressTransaction: true` specified on migrations using `CONCURRENTLY`?
+- [ ] Is `suppressTransaction: true` isolated in its own migration and applied via Migration Bundles or non-idempotent SQL (never `--idempotent` on Postgres)?
+- [ ] Are Postgres DDL migrations guarded with `SET LOCAL lock_timeout` + `55P03` retry and checked for `INVALID` indexes (`NOT pg_index.indisvalid`)?
 - [ ] Is `context.Database.Migrate()` absent from application startup (`Program.cs`)?
 - [ ] Are bulk backfills chunked in small batches rather than loading tracked EF entities?
