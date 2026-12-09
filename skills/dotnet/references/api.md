@@ -98,7 +98,7 @@ app.UseAntiforgery();         // 11. After Auth/Authz, before endpoints
 
 ## API Versioning
 
-Use `Asp.Versioning.Http` + `Asp.Versioning.OpenApi` for Minimal API versioning and .NET 10 built-in OpenAPI integration (resolve latest stable versions via `dotnet package search Asp.Versioning.Http --exact-match`):
+Use `Asp.Versioning.Http` + `Asp.Versioning.OpenApi` for Minimal API versioning and .NET 10 built-in OpenAPI integration (add via `dotnet add package Asp.Versioning.Http` and `dotnet add package Asp.Versioning.OpenApi`):
 
 ```csharp
 builder.Services.AddApiVersioning(options =>

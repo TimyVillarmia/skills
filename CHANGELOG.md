@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.10] - 2026-12-09
+
+### Fixed
+- `dotnet` (`SKILL.md`, `references/api.md`, `references/testing.md`): Removed `dotnet package search` fallback in favor of `dotnet add package <Pkg>` / `dotnet new mstest` to eliminate Snyk `W011` third-party registry metadata exposure.
+
 ## [1.4.9] - 2026-12-09
 
 ### Changed
