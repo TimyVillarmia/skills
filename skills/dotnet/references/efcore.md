@@ -39,6 +39,8 @@ Prefer database-enforced constraints for invariants that must hold regardless of
 - **Foreign key indexes:** Neither PostgreSQL nor SQL Server auto-indexes FKs; unindexed child FKs in raw SQL or DB-first schemas cause per-row sequential scans on parent deletes and deadlock amplification.
 - **SQL Server string sizing:** Always configure `.HasMaxLength(n)` (and `.IsUnicode(false)` for `varchar`) on SQL Server. Unconfigured `string` -> `nvarchar(max)` cannot be a B-tree key, bloats sort/hash memory grants (`RESOURCE_SEMAPHORE` waits), and causes `CONVERT_IMPLICIT` scans against `varchar` columns. (PostgreSQL `text` has no such penalty.)
 - **Database constraints:** Enforce domain invariants with `ToTable(t => t.HasCheckConstraint(...))` (double-quote PascalCase identifiers on PostgreSQL), PostgreSQL `UNIQUE NULLS NOT DISTINCT` via `.AreNullsDistinct(false)`, and PostgreSQL `EXCLUDE USING gist` via raw migration SQL (`btree_gist`) for non-overlapping ranges.
+- **Non-B-tree PostgreSQL index methods:** Use `.HasMethod(...)` when B-tree does not fit—`gin` (`jsonb` with `jsonb_path_ops`, `tsvector` full-text search, arrays), `gist` (`ltree`, ranges/geo), and `brin` (large append-only time-series/log tables). Note GIN does not accelerate `data->>'key' = '...'` scalar filters (use a functional B-tree index or promote to a column).
+- **Sargability:** Never wrap an indexed column in a function or leading wildcard in LINQ/SQL (`x.Email.ToLower() == ...`, `x.CreatedAt.Year == 2026`, `Contains` -> `LIKE '%x%'`)—it disables B-tree seeks. Use half-open ranges (`>= start && < end`), case-insensitive collation/`citext`, or an expression/trigram index.
 
 ### Value Objects: Complex Types vs Owned Entities vs JSON Columns
 
