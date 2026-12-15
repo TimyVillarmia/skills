@@ -4,7 +4,7 @@
 
 # .NET Engineering Agent Skills
 
-Everyday agent skills for .NET 10 backend engineering, scaffolding, and architecture. Works with Antigravity, Claude Code, Cursor, GitHub Copilot, and other tools that support the Agent Skills format.
+Everyday agent skills for .NET 10 (LTS) and .NET 11 (STS) backend engineering, scaffolding, and architecture. Works with Antigravity, Claude Code, Cursor, GitHub Copilot, and other tools that support the Agent Skills format.
 
 **[Website & A/B benchmark](https://timyvillarmia.github.io/skills/)**
 
@@ -29,8 +29,11 @@ npx skills add TimyVillarmia/skills
 Or install a single skill:
 
 ```bash
-# Core .NET engineering rules
+# Core .NET 10 (LTS) / C# 14 engineering rules
 npx skills add TimyVillarmia/skills/skills/dotnet
+
+# Core .NET 11 (STS) / C# 15 engineering rules
+npx skills add TimyVillarmia/skills/skills/dotnet-11
 
 # FastEndpoints REPR pattern
 npx skills add TimyVillarmia/skills/skills/fastendpoints
@@ -38,6 +41,8 @@ npx skills add TimyVillarmia/skills/skills/fastendpoints
 # .NET solution, project, and vertical slice scaffolding
 npx skills add TimyVillarmia/skills/skills/dotnet-scaffold
 ```
+
+> **Note:** Install **either** `dotnet` (`.NET 10 LTS`) **or** `dotnet-11` (`.NET 11 STS`) per workspace rather than both at once so their rules and defaults do not overlap.
 
 ### Manual installation
 
@@ -53,7 +58,8 @@ git clone git@github.com:TimyVillarmia/skills.git ~/.agents/skills/personal
 
 | Skill | Purpose | Contents |
 |---|---|---|
-| [`dotnet`](skills/dotnet/SKILL.md) | Engineering standards and task routing for .NET 10 LTS | 18 reference guides |
+| [`dotnet`](skills/dotnet/SKILL.md) | Engineering standards and task routing for .NET 10 LTS / C# 14 | 18 reference guides |
+| [`dotnet-11`](skills/dotnet-11/SKILL.md) | Engineering standards and task routing for .NET 11 STS / C# 15 | 18 reference guides (standalone) |
 | [`fastendpoints`](skills/fastendpoints/SKILL.md) | REPR endpoint architecture for ASP.NET Core APIs | 5 reference guides |
 | [`dotnet-scaffold`](skills/dotnet-scaffold/SKILL.md) | Project generation for `.slnx` solutions, tests, and vertical slices | C# runner and project templates |
 
