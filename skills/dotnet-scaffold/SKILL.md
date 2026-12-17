@@ -33,9 +33,10 @@ Before generating code, inspect:
 - Existing target framework (`TargetFramework`) and language version (`LangVersion`).
 - Solution layout and Central Package Management (`Directory.Packages.props`).
 - **Detect Host Architecture:**
-  - **Vertical Slice Architecture (VSA):** Single web project or features organized under `Features/` or `Endpoints/`.
+  - **Vertical Slice Architecture (VSA):** Single web project with features under `Features/` or `Endpoints/` (single-file slices or per-action folders).
+  - **Modular Monolith (VSA inside modules):** Logical modules under `Modules/<ModuleName>/` (1–2 projects) or multi-project modules under `src/Modules/<ModuleName>/`.
   - **Clean Architecture (CA):** Multi-project layout containing `Domain`, `Application`, `Infrastructure`, `Api` / `Web`.
-  - **Modular Monolith:** Independent module boundaries under `src/Modules/<ModuleName>/`.
+  - **Minimal / Single-Node:** Flat single-project or file-based (`app.cs`) endpoint layout.
   *Always adapt new feature code to match the host architecture. Never impose VSA on a Clean Architecture codebase or vice-versa.*
 
 ### 2. Greenfield Intake (new solution only)
@@ -45,7 +46,7 @@ Skip this step when adding a project or feature to an existing repository. Befor
 |---|---|---|
 | **Auth / IdP** | *None assumed* | Always ask: JWT Bearer + external OIDC IdP · ASP.NET Core Identity (incl. passkeys) · Cookies + OIDC / BFF · API keys · No auth yet |
 | **Database** | PostgreSQL 18 | Recommend with a 1-line rationale, then confirm: SQL Server / Azure SQL · SQLite · None |
-| **Architecture** | Vertical Slice | Recommend, then confirm: Clean Architecture · Modular Monolith |
+| **Architecture** | Vertical Slice | Recommend (single project, single-file slices, rich `Domain/`), then confirm: Modular Monolith (VSA modules) · Lean Clean Architecture · Minimal / Single-Node |
 | **Extras** | Off unless needed | Confirm: Testcontainers (when a DB is used) · messaging/outbox (Native EF Core Outbox or `WolverineFx`) · Aspire AppHost |
 
 - Do not scaffold until auth is answered (an explicit "no auth yet" counts). If running headless or the user cannot be asked, stop and report the unanswered decisions instead of assuming defaults.
@@ -86,7 +87,7 @@ When starting from `aspire new`, preserve the Aspire-generated topology (`AppHos
 4. Wire Auth + permission-based RBAC (`dotnet` skill's `security.md` & `authorization.md`) and scaffold feature slices via Step 5.
 5. Verify with `dotnet build` and `dotnet test` in Debug and Release.
 
-After scaffolding (either path), consider adding a thin (~30-line) repo-local `AGENTS.md` / `CLAUDE.md` recording the chosen stack (auth, database, architecture, and build/test commands) so project-specific conventions travel with the repository; for Modular Monolith solutions, consider also adding a short per-module `README.md` (`src/Modules/<Module>/README.md`) documenting module boundaries and public contracts.
+After scaffolding (either path), consider adding a thin (~30-line) repo-local `AGENTS.md` / `CLAUDE.md` recording the chosen stack (auth, database, architecture, and build/test commands) so project-specific conventions travel with the repository; for Modular Monolith solutions, consider also adding a short per-module `README.md` (`Modules/<Module>/README.md` or `src/Modules/<Module>/README.md`) documenting module boundaries and public contracts.
 
 Reusable asset definitions reside in `assets/`:
 - `Directory.Build.props`: Enforces central compiler warnings and active LTS (`net10.0`).
@@ -100,7 +101,7 @@ When adding a test project to an existing solution:
 - **Default Test Framework:** Current `MSTest.Sdk` (MTP-native, standalone executable). Reference `assets/TestProject.csproj`.
 - **Alternative Framework:** `xUnit v3` for existing xUnit solutions.
 - **Relational Persistence (Conditional):** Include `Testcontainers` (`Testcontainers.PostgreSql`, `Testcontainers.MsSql`) and `Respawn` **only** when the project uses relational persistence.
-- **Architecture Tests (CA / Modular Monolith):** For Clean Architecture or Modular Monolith solutions, include an `ArchitectureTests` suite (e.g., `NetArchTest.Rules`) so layer and module boundary rules are enforced on every `dotnet test` run.
+- **Architecture Tests (CA / Modular Monolith):** For Clean Architecture or Modular Monolith solutions, include an `ArchitectureTests` suite (e.g., `NetArchTest.Rules`) so layer and module boundary rules are enforced on every `dotnet test` run. For Modular Monolith solutions, pair `NetArchTest` with a DB-schema/SQL boundary check because `NetArchTest` does not inspect raw SQL strings.
 - **Docker Prerequisite:** Testcontainers requires a running Docker daemon. If Docker is unavailable in the environment, report this clearly in the verification summary; **never silently fall back to the EF Core in-memory provider** because in-memory providers do not enforce relational constraints, transactions, or SQL semantics.
 
 ### 5. Scaffold Feature / Slices
@@ -108,7 +109,12 @@ When adding a test project to an existing solution:
 Generate complete feature slices conforming to the detected architecture:
 
 #### A. Vertical Slice Architecture (VSA)
-When working in a VSA project, use the slice pattern in `assets/SliceTemplate/`:
+When working in a VSA project, default to a **single-file slice** (`Features/<Area>/<Action>.cs`) keeping Request/Command, Validator, Handler, Response, and Endpoint co-located, with shared business invariants on `Domain/<Entity>.cs`:
+```text
+Domain/<Entity>.cs                 // Shared entity & business invariants
+Features/<Area>/<Action>.cs        // Request/Command + Validator + Handler + Response + Endpoint
+```
+Split into a multi-file folder matching `assets/SliceTemplate/` when a slice outgrows ~150–200 lines or when the host repository already uses per-action folders:
 ```text
 Features/<Area>/<Action>/
 ├── <Action>Endpoints.cs   // Static MapGroup extension method; maps routes with TypedResults
@@ -117,7 +123,18 @@ Features/<Area>/<Action>/
 └── <Action>Response.cs    // Output DTO with static From factory
 ```
 
-#### B. Clean Architecture (CA)
+#### B. Modular Monolith (VSA inside modules)
+Prefer logical modules in 1–2 projects (`Modules/<Module>/`) before splitting into per-module `.csproj` assemblies (`src/Modules/<Module>/`):
+```text
+Modules/<Module>/
+├── Domain/<Entity>.cs             // Module-owned invariants
+├── Persistence/<Module>DbContext.cs // Separate DbContext & DB schema
+├── Features/<Area>/<Action>.cs    // Single-file vertical slices inside the module
+└── Contracts/                     // Public contracts / integration events for sibling modules
+```
+Never reference sibling module internals or sibling `DbContext`s directly; enforce boundaries with `NetArchTest` + DB-schema tests.
+
+#### C. Clean Architecture (CA)
 When working in a Clean Architecture multi-project solution, distribute feature files across layer boundaries:
 ```text
 src/<App>.Domain/Entities/<Entity>.cs                           // Domain entity & business invariants

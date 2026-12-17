@@ -184,9 +184,11 @@ Enforce validation and authorization server-side; treat client-side validation a
 - **Caching:** For `HybridCache`, L1/L2 coherence, and `UseOutputCache`, see [Caching](caching.md).
 - **Minimal API Anti-Forgery (CSRF):** Call `AddAntiforgery()` and `app.UseAntiforgery()` between `UseAuthentication()`/`UseAuthorization()` and endpoints. `[FromForm]` bindings validate tokens automatically; manual `context.Request.ReadFormAsync()` does **not**—inject `IAntiforgery` and call `await antiforgery.ValidateRequestAsync(context)`. Use `.DisableAntiforgery()` for external webhooks/M2M form posts; do not use MVC `[ValidateAntiForgeryToken]` or non-existent `.RequireAntiforgery()`.
 
-## HTTP Resilience, Idempotency, and Concurrency
+## HTTP Resilience, Reverse Proxy, Idempotency, and Concurrency
 
-For outbound HTTP client resilience, non-HTTP `ResiliencePipeline` policies, timeout budgets, and `Retry-After` handling, see [Resilience & Fault Tolerance](resilience.md).
+For outbound HTTP client resilience, service discovery, Kiota clients, non-HTTP `ResiliencePipeline` policies, timeout budgets, and `Retry-After` handling, see [Resilience & Fault Tolerance](resilience.md).
+
+- **Reverse proxy / BFF / API gateway:** Use `Yarp.ReverseProxy` (YARP) configured in C# or configuration for routing, load balancing, auth forwarding, and transforms instead of Ocelot or hand-rolled proxy middleware.
 
 ### Idempotency & Concurrency
 

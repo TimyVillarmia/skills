@@ -37,6 +37,9 @@ The standard resilience handler executes strategies in this order (outermost to 
 4. **Circuit Breaker** (fails fast when failure rate exceeds threshold)
 5. **Attempt Timeout** (timeout per individual HTTP request attempt)
 
+- **Service discovery (`Microsoft.Extensions.ServiceDiscovery`):** Prefer logical service URIs (e.g., `https+http://inventory`) resolved via `AddServiceDiscovery()` + `ConfigureHttpClientDefaults(h => h.AddServiceDiscovery())` over hardcoded per-environment URLs in `appsettings.json`.
+- **Typed OpenAPI clients (`Microsoft.Kiota.*`):** When integrating with non-trivial REST APIs that publish an OpenAPI spec, prefer Kiota-generated typed clients wired onto `IHttpClientFactory` over hand-written `HttpClient` wrappers.
+
 > [!NOTE]
 > `Microsoft.Extensions.Http.Resilience` and `Microsoft.Extensions.Resilience` are published under Microsoft's standard package license. Direct Polly NuGet binaries published after November 16, 2026 carry the OSMF commercial EULA (pre-Nov-16 v8.x binaries remain BSD-3-Clause); transitive usage via Microsoft's resilience packages remains covered by Microsoft's license.
 
@@ -82,7 +85,7 @@ public sealed class BrokerPublisher(ResiliencePipelineProvider<string> pipelineP
 }
 ```
 
-Use `AddResiliencePipeline<string, TResult>(...)` when the pipeline must inspect or handle return values (e.g., transient result codes) rather than exceptions alone.
+Use `AddResiliencePipeline<string, TResult>(...)` when the pipeline must inspect or handle return values (e.g., transient result codes) rather than exceptions alone. For outbound or worker throttling, pair pipelines with `System.Threading.RateLimiting` (`.AddRateLimiter(...)` or standalone `RateLimiter`) instead of hand-rolled dictionary/lock limiters.
 
 ---
 

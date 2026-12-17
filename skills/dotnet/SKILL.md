@@ -52,7 +52,7 @@ Read only the smallest combination of references covering the task:
 | MSBuild `.binlog` analysis, complex build failures, or custom targets | Official `dotnet-msbuild` skill from `dotnet/skills` when available (otherwise diagnose with `dotnet build -bl` + official MSBuild docs) |
 | Production dumps, GC/CPU profiling, or async hang/deadlock triage | Official `dotnet-diag` skill from `dotnet/skills` when available (otherwise `references/performance.md` + `dotnet-dump`/`dotnet-trace`) |
 | Major framework upgrades, AOT/trimming remediation, or VSTest→MTP test migration | Official `dotnet-upgrade` / `dotnet-test-migration` skills from `dotnet/skills` when available (otherwise `references/review.md` and `references/testing.md`) |
-| `Microsoft.Extensions.AI`, RAG/vector pipelines, or ML.NET | Official `dotnet-ai` skill from `dotnet/skills` when available (otherwise query live official docs) |
+| `Microsoft.Extensions.AI`, MCP servers/clients, RAG/vector pipelines, or ML.NET | Official `dotnet-ai` skill from `dotnet/skills` when available (otherwise query live official docs; use the official `ModelContextProtocol` C# SDK rather than hand-rolled JSON-RPC) |
 
 ## Live docs lookup
 
@@ -76,7 +76,7 @@ Local references hold opinions, invariants, and footguns—not full Microsoft SD
 
 ## Dependency decisions & license watchlist
 
-Prefer capabilities in this order: **Framework/BCL** -> **Existing repo dependency** -> **Small explicit implementation** (non-sensitive code) -> **New dependency** (only with user approval, or stop and report if headless; always prefer established primitives for crypto/auth).
+Prefer capabilities in this order: **Framework / BCL / first-party `Microsoft.Extensions.*`** -> **Existing repo dependency** -> **Small explicit implementation** (non-sensitive code) -> **New dependency** (only with user approval, or stop and report if headless; always prefer established primitives for crypto/auth).
 
 - **Version resolution & audit hygiene:** Resolve new package versions via `dotnet add package <Pkg>` (resolves the latest compatible version automatically from the configured official package source without ingesting registry search metadata). If `NU1902`/`NU1903` audit warnings appear, update to the latest compatible patch; if no upstream fix exists, ask the user before suppressing `NU19xx`.
 
@@ -95,7 +95,7 @@ Do not add or upgrade these commercialized packages without explicit license app
 Apply only when starting new projects or unconstrained features. **Auth/IdP: always ask first and assume no default** (JWT Bearer + OIDC IdP, ASP.NET Core Identity, Cookies + OIDC/BFF, API keys, or none yet). If the database engine or messaging is unspecified, state the recommended default + 1-line rationale and ask if any constraint overrides it. For new solution setup, use the `dotnet-scaffold` skill (it runs this intake before generating files).
 - Authorization (when auth is enabled): tenant-scoped, permission-based RBAC (`<resource>:<action>` permissions, scoped role assignments, dynamic `IAuthorizationPolicyProvider` + `.RequirePermission(...)`, `IAuthorizationService` for resource ownership, and admin role-management API invariants; see `references/authorization.md`). Escalate to ReBAC (OpenFGA/SpiceDB) only for nested sharing trees.
 - Solution & build: `.slnx`, `Directory.Build.props` (`Nullable=enable`, `ImplicitUsings=enable`, `AnalysisLevel=latest-recommended`, `TreatWarningsAsErrors=true` in Release), Central Package Management (`Directory.Packages.props` with `ManagePackageVersionsCentrally=true`) for multi-project solutions, and `global.json` pinning the SDK.
-- Vertical slices with direct handler injection; use `TypedResults` (`Results<...>`) for endpoints with 2–3 direct outcomes, or a `Result`/`ErrorOr` model with a shared `.ToIResult()` mapper + `.Produces(...)` for domain-heavy endpoints with many failure modes.
+- Single-project Vertical Slice Architecture (`Features/<Area>/<Action>.cs` single-file slices by default, splitting into a folder only when large) + rich `Domain/` entities + Light CQRS + direct handler injection; use `TypedResults` (`Results<...>`) for endpoints with 2–3 direct outcomes, or a `Result`/`ErrorOr` model with a shared `.ToIResult()` mapper + `.Produces(...)` for domain-heavy endpoints with many failure modes. Escalate to Modular Monolith (VSA inside bounded modules) when multiple bounded contexts emerge (`references/architecture.md`).
 - Static `MapGroup` extensions on `IEndpointRouteBuilder` wired through a single `MapApiEndpoints()` hub (keeps `Program.cs` to one line, avoids reflection scanning, and stays Native AOT-friendly).
 - Errors: `AddProblemDetails()` + `IExceptionHandler` + `UseStatusCodePages()` (see `references/api.md`).
 - `AddValidation()` + `[OptionsValidator]` / `ValidateOnStart()`.
