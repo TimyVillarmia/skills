@@ -254,6 +254,8 @@ api.MapGet("/orders", GetOrders);
 > [!WARNING]
 > **Reverse-proxy IP trap:** Partitioning by `HttpContext.Connection.RemoteIpAddress` without `app.UseForwardedHeaders()` (configured with explicit `KnownIPNetworks` in .NET 10+ or `KnownNetworks` in .NET 8–9, plus `KnownProxies`) places every user behind the load balancer's IP and causes global self-DoS.
 
+- **Multi-window & non-HTTP rate limiting (`System.Threading.RateLimiting`):** Use `PartitionedRateLimiter.CreateChained(...)` to combine multiple windows (e.g., per-minute burst + daily quota) cleanly, and use `System.Threading.RateLimiting` directly in background workers or outbound pipelines instead of custom dictionary/lock limiters.
+
 ## Dependencies
 
 Keep dependencies minimal and maintained, but do not reject a mature security library merely because it adds a package.

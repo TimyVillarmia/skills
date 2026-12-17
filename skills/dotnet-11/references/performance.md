@@ -23,6 +23,7 @@ Define the metric before optimizing: latency, throughput, allocation rate, CPU t
 - Use `FrozenDictionary<TKey, TValue>` and `FrozenSet<T>` (.NET 8+) for immutable lookup tables constructed once at startup; they provide faster reads than standard dictionaries.
 - Use `SearchValues<T>` (.NET 8/9+) for vectorized, SIMD-accelerated character, byte, and substring matching.
 - Use the `[LoggerMessage]` source generator rather than string interpolation or un-templated `ILogger` calls on frequently executed code paths.
+- Use `Microsoft.IO.RecyclableMemoryStream` (`RecyclableMemoryStreamManager`) instead of `new MemoryStream()` for large dynamically growing buffers, exports, or payload transforms on hot paths to pool memory and avoid Large Object Heap (LOH) fragmentation.
 - Use spans, pooling, specialized collections, zero-copy in-memory streams (`ReadOnlyMemoryStream`, `WritableMemoryStream`, `ReadOnlySequenceStream`, `StringStream` in .NET 11), or lower-level APIs only when measurement demonstrates their value and the resulting complexity is justified.
 - **.NET 11 runtime & AOT baselines:** On `net11.0`, Runtime Async is GA (lower async overhead/allocations without preview flags), Native AOT uses a shared interface dispatch helper (smaller binary, faster interface calls), and Kestrel's HTTP/1.1 parser uses a non-throwing path for malformed requests.
 

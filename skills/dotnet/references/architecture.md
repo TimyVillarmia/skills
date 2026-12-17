@@ -28,28 +28,47 @@ Is there a real boundary or invariant to protect?
 
 A pattern is justified by the problem it solves, not by its popularity.
 
-## Pragmatic default
+## Pragmatic default & selection matrix
 
-A modular monolith is often a strong starting point for business applications. Keep modules cohesive and boundaries explicit before introducing distributed deployment boundaries.
+Default to **Single-Project Vertical Slice Architecture (VSA)** with **rich domain entities** and **Light CQRS**, and follow an evolutionary path:
 
-Do not introduce microservices merely to create architectural separation. A service boundary should have a concrete reason such as independent scaling, deployment, ownership, isolation, or integration requirements.
+```text
+Single-Project VSA (default)
+  -> Modular Monolith with VSA inside modules (when multiple bounded contexts/teams emerge)
+  -> Separate service (only when independent scaling, deployment, isolation, or ownership requires it)
+```
+
+| Architecture | When to pick it | Shape & key guardrails |
+|---|---|---|
+| **Vertical Slice Architecture** *(Default)* | Most APIs, single-team products, AI-assisted greenfield apps | Single `Web.Api` project, `Domain/` for shared invariants, single-file `Features/<Area>/<Action>.cs` (split to folder only when large), Light CQRS, direct `DbContext`, slice integration tests (`Testcontainers`). |
+| **Modular Monolith (VSA inside modules)** | Multi-domain or multi-team apps, or likely future service extraction | Bounded modules with separate `DbContext`/DB schema and VSA inside each module. Prefer logical modules in 1–2 projects enforced via `NetArchTest` + DB-schema tests before splitting into per-module `.csproj` trees. |
+| **Lean Clean Architecture** | Existing CA repos, strict compliance/audit isolation, or multiple hosts sharing a dependency-free `Domain` | Keep lean (`Domain`, `Application`, `Infrastructure`, `Api`; feature folders inside `Application`). Never add generic `IRepository<T>` or gratuitous projects. Expect more files touched and higher parallel-agent merge churn than VSA. |
+| **Minimal / Single-Node Monolith** | Prototypes, internal utilities, single-VPS + SQLite tools, or file-based apps (`dotnet run app.cs`) | Flat endpoints + direct `DbContext` / simple handlers; promote to VSA once features multiply (for CLI tools, use `System.CommandLine` instead of manual `args[]` parsing). |
+
+**Orthogonal add-ons** (compose with any option above; not competing architectures):
+- **Light CQRS:** Built into VSA—commands mutate through domain entities; queries project directly with `.Select(Dto.Project)` (no separate databases or mediator required).
+- **Event-Driven + Transactional Outbox:** Add when cross-module or external side effects need reliable delivery ([messaging.md](messaging.md)).
+- **Monolith + Background Workers:** Add to offload heavy or async work ([hosted-services.md](hosted-services.md)).
+
+**Do not suggest by default** (preserve if brownfield; escalate only with concrete proof): Microservices, Hexagonal/Ports-and-Adapters ceremony, Full Tactical DDD, Event Sourcing, GraphQL Federation, and 9-Layer N-Tier.
 
 ## Vertical Slice Architecture
 
-Vertical slices organize code around business capabilities or use cases rather than technical layers.
+Vertical slices organize code around business capabilities or use cases rather than horizontal technical layers. Co-locating a feature keeps context local for both humans and AI coding agents (fewer files read/edited per change) and keeps parallel feature work mostly additive—reducing merge conflicts on shared endpoint or repository classes.
 
-A useful shape is:
+Default to a **single-file slice** (`Features/<Area>/<Action>.cs`) containing the Request/Command, Validator, Handler, Response, and Endpoint; split into a folder (`Features/<Area>/<Action>/`) only when a slice outgrows ~150–200 lines:
 
 ```text
-Feature
-├── Command / Query
-├── Handler
-├── Validation
-├── Mapping
-└── Tests
+Domain/
+└── Order.cs                       // Rich domain entity & shared business invariants
+Features/Orders/
+├── CreateOrder.cs                 // Command + Validator + Handler + Response + Endpoint
+├── CancelOrder.cs                 // Calls order.Cancel(...) on Domain entity
+└── GetOrder.cs                    // Query + .Select(Dto.Project) + Endpoint
 ```
 
-Use this when feature cohesion and independent change are more valuable than shared horizontal layers.
+- **Protect business rules in `Domain/`:** Keep shared invariants on rich domain entities (e.g., `order.Cancel(...)`) rather than duplicating rules across handlers, so VSA does not decay into scattered Transaction Scripts.
+- **Test slices against a real DB:** Because handlers inject `DbContext` directly, mocking `DbContext` misses SQL/EF translation bugs. Verify slices with HTTP integration tests using `WebApplicationFactory` + `Testcontainers`.
 
 CQRS fits naturally when commands and queries have materially different behavior, data access, performance, or models. It does not require separate databases or services.
 
@@ -67,24 +86,26 @@ An in-process mediator is justified when reusable cross-cutting pipeline behavio
 
 ## Clean Architecture
 
-Clean Architecture is useful when dependency direction and domain isolation are important. Its value comes from controlling dependencies and protecting business rules, not from creating a fixed number of projects.
+Clean Architecture is useful when strict compile-time dependency direction and a dependency-free `Domain` assembly are required (e.g., regulated domains or multiple host apps sharing core rules). Its value comes from controlling dependencies and protecting business rules, not from project count.
 
-A standard project layout:
+A lean project layout:
 - **`Domain`:** Core business entities, value objects, exceptions, and domain events. Zero external dependencies (no EF Core, no ASP.NET Core).
-- **`Application`:** Use cases, commands, queries, handlers, DTOs, and interface abstractions. References `Domain`.
+- **`Application`:** Use cases organized by feature folder (`<Area>/<Action>/`), commands, queries, handlers, DTOs, and narrow interface abstractions. References `Domain`.
 - **`Infrastructure`:** EF Core `DbContext`, external API clients, message publishers, file storage. References `Application`.
-- **`Api` / `Host`:** Minimal API endpoints, middleware, filters, Program.cs wiring. References `Application` and `Infrastructure`.
+- **`Api` / `Host`:** Minimal API endpoints, middleware, filters, `Program.cs` wiring. References `Application` and `Infrastructure`.
 
-Avoid layers that contain no meaningful behavior merely to satisfy an architectural diagram. Combining Clean Architecture principles with vertical slices can be a pragmatic choice.
+Avoid layers or pass-through abstractions that contain no meaningful behavior merely to satisfy a diagram. Organizing `Application` into vertical feature slices gives most of VSA's cohesion inside Clean Architecture.
 
 ## Modular Monolith
 
-For larger systems, group features into cohesive bounded modules (e.g. `src/Modules/Catalog`, `src/Modules/Ordering`):
-- Each module encapsulates its own data model and `DbContext`.
-- Modules do NOT reference sibling module internals or share relational tables directly.
+Modular Monolith defines **macro boundaries** (cohesive bounded contexts) while **VSA defines the micro layout inside each module**—the two compose directly.
+
+- **Start logical (1–2 projects):** Group modules by namespace/folder (e.g., `Modules/Catalog/`, `Modules/Ordering/` with `Domain/` and `Features/` inside each) and enforce boundaries via `NetArchTest` + DB-schema checks rather than exploding the solution into dozens of layered `.csproj` files. Split into per-module `.csproj` assemblies (`src/Modules/<Module>/`) only when multi-team ownership or strict compile-time isolation justifies it.
+- Each module encapsulates its own data model, `DbContext`, and database schema.
+- Modules do NOT reference sibling module internals or query sibling tables directly.
 - Cross-module communication happens strictly via:
-  1. Strongly typed public contracts/interfaces in a shared module contract library.
-  2. Integration events published and handled asynchronously (in-process or over a message bus).
+  1. Strongly typed public contracts/interfaces in an explicit module contracts boundary.
+  2. Integration events published and handled asynchronously (in-process or over a message bus/outbox).
 
 ## Architecture Conformance & Anti-Drift Audit
 
@@ -92,9 +113,9 @@ Architectures rot through subtle, well-intentioned changes. Audit changes agains
 
 | Architecture | Conformance Rules & Violations to Flag |
 |---|---|
-| **Vertical Slice Architecture** | Slices do not reference sibling slice files directly. Shared utilities reside in an explicit `Common` or `Shared` directory. |
+| **Vertical Slice Architecture** | Slices do not reference sibling slice files directly. Shared business invariants live on `Domain/` entities (not duplicated across handlers); shared utilities live in explicit `Common`/`Shared`. |
 | **Clean Architecture** | `Domain` must never reference `Infrastructure`, `EntityFrameworkCore`, or `AspNetCore`. `Application` must never reference `Infrastructure` directly (only via interfaces). |
-| **Modular Monolith** | A module must never query another module's `DbContext` or domain entities directly. |
+| **Modular Monolith** | A module must never reference sibling internal types or query another module's `DbContext`/tables directly. Enforce type boundaries with `NetArchTest` **and** pair with a DB-schema/SQL boundary test (`NetArchTest` does not inspect raw SQL strings). |
 | **Any Architecture** | Circular project references are prohibited. Generic repository wrappers around EF Core are prohibited. |
 
 ## Dependency direction

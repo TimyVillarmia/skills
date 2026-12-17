@@ -28,7 +28,7 @@ Never cache cheap queries merely because caching looks faster in isolation; cach
 
 ## Application data caching with `HybridCache`
 
-For application-level data caching in .NET 9+, prefer `Microsoft.Extensions.Caching.Hybrid` (`HybridCache`) over raw `IMemoryCache` or `IDistributedCache`. It unifies in-process L1 and distributed L2 (e.g., Redis via `IDistributedCache`) behind one API with automatic stampede protection:
+For application-level data caching in .NET 9+, prefer `Microsoft.Extensions.Caching.Hybrid` (`HybridCache`) over raw `IMemoryCache` or `IDistributedCache`. It unifies in-process L1 and distributed L2 (e.g., Redis, Valkey, or Microsoft Garnet via `IDistributedCache` / `StackExchange.Redis`) behind one API with automatic stampede protection:
 
 ```csharp
 builder.Services.AddHybridCache(options =>

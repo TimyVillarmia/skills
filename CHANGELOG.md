@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.11] - 2026-12-17
+
+### Changed
+- `dotnet` & `dotnet-11` (`SKILL.md`, `references/architecture.md`): Unified the greenfield architecture default on single-project Vertical Slice Architecture (single-file slices by default, rich `Domain/` entities, Light CQRS) with an evolutionary path to Modular Monolith (logical 1–2 project VSA modules enforced via `NetArchTest` + DB-schema checks), plus Lean Clean Architecture and Minimal/Single-Node alternatives.
+- `dotnet` & `dotnet-11` (`SKILL.md`, `references/api.md`, `references/caching.md`, `references/performance.md`, `references/resilience.md`, `references/security.md`): Prioritized first-party `Microsoft.Extensions.*` libraries and added targeted guidance for `Yarp.ReverseProxy`, `System.Threading.RateLimiting` (`CreateChained` and non-HTTP throttling), `Microsoft.Extensions.ServiceDiscovery`, `Microsoft.Kiota.*`, `Microsoft.IO.RecyclableMemoryStream`, `ModelContextProtocol` C# SDK, `System.CommandLine`, and Microsoft Garnet.
+- `dotnet-scaffold` (`SKILL.md`): Aligned greenfield intake and Step 5 feature scaffolding to single-file VSA slices by default, added Modular Monolith (VSA inside modules) layout, and paired `NetArchTest.Rules` with DB-schema boundary checks.
+
 ## [1.4.10] - 2026-12-09
 
 ### Fixed
