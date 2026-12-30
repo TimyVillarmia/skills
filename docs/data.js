@@ -5,7 +5,7 @@ window.SKILLS_SITE_DATA = {
       note: "Installs all three skills (`dotnet`, `fastendpoints`, `dotnet-scaffold`) as a single Antigravity plugin."
     },
     npx: {
-      code: "npx skills add TimyVillarmia/skills\n\n# Or add a single skill:\nnpx skills add TimyVillarmia/skills/skills/dotnet\nnpx skills add TimyVillarmia/skills/skills/fastendpoints\nnpx skills add TimyVillarmia/skills/skills/dotnet-scaffold",
+      code: "npx skills add TimyVillarmia/skills",
       note: "Works with Antigravity, Claude Code, Cursor, GitHub Copilot, and any Agent Skills compatible tool."
     },
     git: {
